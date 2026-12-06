@@ -64,6 +64,8 @@
   "project.newMainSession": "New main session",
   "project.sessionUnavailable": "Session service is unavailable",
   "project.more": "More actions",
+  "project.pin": "Pin project",
+  "project.unpin": "Unpin project",
   "project.archiveSession": "Archive session",
   "project.archived": "Session archived",
   "project.archiveUnavailable": "Archiving is unavailable",

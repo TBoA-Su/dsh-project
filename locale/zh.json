@@ -64,6 +64,8 @@
   "project.newMainSession": "新建主会话",
   "project.sessionUnavailable": "会话服务不可用",
   "project.more": "更多操作",
+  "project.pin": "置顶项目",
+  "project.unpin": "取消置顶",
   "project.archiveSession": "归档会话",
   "project.archived": "已归档会话",
   "project.archiveUnavailable": "归档功能不可用",

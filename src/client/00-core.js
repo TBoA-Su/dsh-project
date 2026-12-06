@@ -311,6 +311,7 @@ G.IconBtn = function IconBtn(props) {
     className: G.classNames('dside-iconbtn', props.className),
     title: props.title,
     'aria-label': props.title,
+    'aria-pressed': props.pressed === undefined ? undefined : props.pressed === true,
     disabled: props.disabled === true,
     onClick: props.disabled === true ? undefined : props.onClick,
   }, props.children ?? h(G.Icon, { name: props.icon ?? 'more', size: typeof props.size === 'number' ? props.size : 15 }))
@@ -770,6 +771,9 @@ G.CSS = `
   background: transparent; color: var(--dside-text); font: inherit; text-align: left; cursor: pointer;
 }
 .dside-project-picker-menu-wrap { position: relative; flex: none; margin-right: 2px; }
+.dside-project-picker-pin { flex: none; width: 28px; height: 28px; color: var(--dside-text-dim); }
+.dside-project-picker-pin.is-pinned { color: var(--dsw-alias-state-warn-primary, #d97706); }
+.dside-project-picker-pin.is-pinned .dside-icon { fill: currentColor; }
 .dside-project-picker-more { width: 28px; height: 28px; color: var(--dside-text-dim); }
 .dside-project-menu {
   position: absolute; top: calc(100% + 4px); right: 0; z-index: 60;

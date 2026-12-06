@@ -356,5 +356,10 @@ check('settings select trigger uses native control chrome', () => {
   assert(/\.dside-select-trigger\s*\{[^}]*height:\s*36px/.test(css), 'select trigger must match native 36px height')
   assert(/\.dside-select-trigger\s*\{[^}]*font-size:\s*14px/.test(css), 'select trigger must match native type size')
 })
+check('project pin and recent UI assets are present', () => {
+  assert(Array.isArray(G.ICON_PATHS.star), 'pin star icon missing')
+  const css = String(G.CSS ?? '')
+  assert(css.includes('.dside-project-picker-pin.is-pinned'), 'pinned project style missing')
+})
 console.log(`\n${checks} checks passed, ${failures} failed`)
 if (failures > 0) process.exit(1)

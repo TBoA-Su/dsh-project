@@ -14,6 +14,19 @@ G.openProjectSession = null
 const projectSamePath = G.projectSamePath
 const projectTime = G.projectTime
 
+const PINNED_PROJECTS_KEY = 'pinnedProjects'
+const RECENT_PROJECTS_KEY = 'recentProjects'
+const MAX_RECENT_PROJECTS = 12
+
+function readProjectPaths(key) {
+  const value = G.storage.get(key, [])
+  return Array.isArray(value) ? value.filter((path) => typeof path === 'string' && path !== '') : []
+}
+
+function storeProjectPaths(key, paths) {
+  G.storage.set(key, paths)
+}
+
 function ProjectPanelBody(props) {
   G.useLocaleVersion()
   const settings = G.useSettings()
@@ -39,6 +52,8 @@ function ProjectPanelBody(props) {
   const [selectedSessionId, setSelectedSessionId] = useState(initialSession)
   const [pendingSessionId, setPendingSessionId] = useState(initialSession)
   const [sessionBinding, setSessionBinding] = useState(null)
+  const [pinnedProjects, setPinnedProjects] = useState(() => readProjectPaths(PINNED_PROJECTS_KEY))
+  const [recentProjects, setRecentProjects] = useState(() => readProjectPaths(RECENT_PROJECTS_KEY))
   useEffect(() => {
     G.openProjectSession = null
   }, [])
@@ -74,15 +89,37 @@ function ProjectPanelBody(props) {
     }
   }, [menuProjectPath])
 
+  const rememberRecentProject = useCallback((path) => {
+    if (typeof path !== 'string' || path === '') return
+    setRecentProjects((current) => {
+      const next = [path, ...current.filter((item) => !projectSamePath(item, path))].slice(0, MAX_RECENT_PROJECTS)
+      storeProjectPaths(RECENT_PROJECTS_KEY, next)
+      return next
+    })
+  }, [])
+
+  const togglePinnedProject = useCallback((project) => {
+    if (project === null || project === undefined || typeof project.mainPath !== 'string') return
+    setPinnedProjects((current) => {
+      const pinned = current.some((path) => projectSamePath(path, project.mainPath))
+      const next = pinned
+        ? current.filter((path) => !projectSamePath(path, project.mainPath))
+        : [project.mainPath, ...current]
+      storeProjectPaths(PINNED_PROJECTS_KEY, next)
+      return next
+    })
+  }, [])
+
   const openProject = useCallback((path) => {
     if (typeof path !== 'string' || path === '') return
     G.openProjectPath = path
     if (G.readSettings().rememberProject === true) G.storage.set('openProjectPath', path)
+    rememberRecentProject(path)
     setOpenProjectPath(path)
     setSelectedSessionId(null)
     setPendingSessionId(null)
     setSessionBinding(null)
-  }, [])
+  }, [rememberRecentProject])
 
   const backToProjects = useCallback(() => {
     G.openProjectPath = ''
@@ -107,6 +144,10 @@ function ProjectPanelBody(props) {
   const selectedProject = openProjectPath === ''
     ? null
     : projects.find((project) => projectSamePath(project.mainPath, openProjectPath)) ?? null
+
+  useEffect(() => {
+    if (selectedProject !== null) rememberRecentProject(selectedProject.mainPath)
+  }, [selectedProject?.mainPath, rememberRecentProject])
 
   const mainMember = selectedProject === null
     ? undefined
@@ -515,6 +556,22 @@ function ProjectPanelBody(props) {
       h('div', { className: 'dside-project-errors-title' }, t('project.errors')),
       errors.map((error) => h('div', { key: error.mainPath, className: 'dside-project-warning', title: error.message }, error.mainPath)))
 
+  const orderedProjects = useMemo(() => {
+    const originalOrder = new Map(projects.map((project, index) => [project.mainPath, index]))
+    const isPinned = (project) => pinnedProjects.some((path) => projectSamePath(path, project.mainPath))
+    const recentRank = (project) => {
+      const index = recentProjects.findIndex((path) => projectSamePath(path, project.mainPath))
+      return index < 0 ? Number.MAX_SAFE_INTEGER : index
+    }
+    return [...projects].sort((a, b) => {
+      const pinDelta = Number(isPinned(b)) - Number(isPinned(a))
+      if (pinDelta !== 0) return pinDelta
+      const recentDelta = recentRank(a) - recentRank(b)
+      if (recentDelta !== 0) return recentDelta
+      return (originalOrder.get(a.mainPath) ?? 0) - (originalOrder.get(b.mainPath) ?? 0)
+    })
+  }, [projects, pinnedProjects, recentProjects])
+
   const picker = h('div', { className: 'dside-project-picker' },
     projects.length === 0
       ? h(G.Empty, {
@@ -524,7 +581,7 @@ function ProjectPanelBody(props) {
         action: h(G.Btn, { variant: 'primary', icon: 'plus', title: t('project.create'), onClick: openCreate }, t('project.create')),
       })
       : h('div', { className: 'dside-project-picker-list' },
-        projects.map((project) => h('div', {
+        orderedProjects.map((project) => h('div', {
           key: project.mainPath,
           className: G.classNames('dside-project-picker-row', menuProjectPath === project.mainPath && 'is-menu-open'),
         },
@@ -540,6 +597,19 @@ function ProjectPanelBody(props) {
           h('span', { className: 'dside-project-picker-meta' }, project.mainPath)),
         h('span', { className: 'dside-project-picker-count' }, t('project.memberCount', { n: project.members.length })),
         h(G.Icon, { name: 'chevron-right', size: 14, className: 'dside-project-picker-chevron' })),
+        (() => {
+          const pinned = pinnedProjects.some((path) => projectSamePath(path, project.mainPath))
+          return h(G.IconBtn, {
+            icon: 'star',
+            title: t(pinned ? 'project.unpin' : 'project.pin'),
+            pressed: pinned,
+            className: G.classNames('dside-project-picker-pin', pinned && 'is-pinned'),
+            onClick: (event) => {
+              event.stopPropagation()
+              togglePinnedProject(project)
+            },
+          })
+        })(),
         h('div', { className: 'dside-project-picker-menu-wrap', onMouseDown: (event) => event.stopPropagation() },
           h(G.IconBtn, {
             icon: 'more',
