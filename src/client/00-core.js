@@ -141,6 +141,8 @@ G.DEFAULT_SETTINGS = {
   sessionOpen: 'navigate',
   /** 是否把项目上下文写进主工作区 AGENTS.local.md，让新主会话自动感知项目（默认关闭）。 */
   projectAutoContext: false,
+  /** 是否让项目主工作区的会话获得成员工作区的可写根（默认关闭）。 */
+  projectWriteAccess: false,
 }
 
 G.readSettings = function readSettings() {

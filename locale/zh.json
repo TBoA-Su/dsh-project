@@ -66,6 +66,8 @@
   "settings.rememberProject": "重新打开 DSH 时回到上次项目",
   "settings.projectAutoContext": "让主会话自动感知项目",
   "settings.projectAutoContextHint": "开启后会把项目上下文写进主工作区的 AGENTS.local.md，新建或恢复的主工作区会话会自动读取；已有会话可能需要重新打开。",
+  "settings.projectWriteAccess": "允许主会话写入成员工作区",
+  "settings.projectWriteAccessHint": "开启后，主工作区的会话会把项目内其它工作区当作额外可写目录；在 Windows 上只对文件工具生效，受沙箱限制的进程不受影响。",
   "settings.rememberProjectHint": "重新打开 DSH 后自动回到上次打开的项目；本次运行内始终会保留当前项目。",
   "project.back": "返回项目列表",
   "project.memberCount": "{n} 个工作区",

@@ -51,6 +51,13 @@ const DSPROJECT_PLUGIN = {
 
     ctx.effect(() => G.injectStyles(), 'dsh-project: styles')
 
+    /* 把本地的可写根开关同步给 Host；Host 侧状态不落盘。 */
+    try {
+      void G.api('context.configure', { writableRoots: G.readSettings().projectWriteAccess === true }).catch(() => {})
+    } catch {
+      /* Host API 不可用时忽略 */
+    }
+
     /* 主面板 + 内嵌项目对话子槽（由「直接打开会话」模式使用）。 */
     ctx.slots.inject('main', function* registerProjectPanel() {
       yield ctx.slots.register({

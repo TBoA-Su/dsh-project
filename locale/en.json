@@ -66,6 +66,8 @@
   "settings.rememberProject": "Reopen the last project",
   "settings.projectAutoContext": "Let main sessions discover the project",
   "settings.projectAutoContextHint": "Writes project context into the main workspace AGENTS.local.md so new or resumed main sessions read it automatically; existing sessions may need to reopen.",
+  "settings.projectWriteAccess": "Allow main sessions to write member workspaces",
+  "settings.projectWriteAccessHint": "Grants the project’s other workspaces as extra writable directories for main-workspace sessions; on Windows this applies to file tools only, not sandboxed processes.",
   "settings.rememberProjectHint": "Reopen DSH on the project you used last. Within a run, the open project is always kept.",
   "project.back": "Back to projects",
   "project.memberCount": "{n} workspaces",

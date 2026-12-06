@@ -16,7 +16,7 @@ import {
   readProjectContext,
 } from './project.js'
 import { diagAppend, diagnosticsPath } from './diagnostics.js'
-import { refreshProjectCache } from './context.js'
+import { refreshProjectCache, setWritableRootsEnabled, isWritableRootsEnabled } from './context.js'
 
 async function mutate(ctx, operation) {
   const value = await operation()
@@ -39,6 +39,11 @@ const ROUTES = {
   'project.context': (ctx, body) => readProjectContext(ctx, body),
   'workspace.list': (ctx) => ({ workspaces: listWorkspaces(ctx) }),
   'workspace.ensure': (ctx, body) => ensureWorkspace(ctx, body),
+  'context.settings': () => ({ writableRoots: isWritableRootsEnabled() }),
+  'context.configure': (ctx, body) => {
+    setWritableRootsEnabled(body?.writableRoots === true)
+    return { writableRoots: isWritableRootsEnabled() }
+  },
   'diag.log': (ctx, body) => diagAppend(body?.kind, body?.message, body?.data),
   'diag.path': () => ({ path: diagnosticsPath() }),
 }

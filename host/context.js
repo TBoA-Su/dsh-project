@@ -29,9 +29,19 @@ const CONTEXT_NAME = 'dsh-project:workspace'
 /** 最近一次成功读取的项目列表；prompt 回调是同步的，只读这个快照。 */
 let projectsCache = []
 
-/** 由 Host 路由在读取或写入项目后更新快照。 */
+/** 当前作用域的重算钩子；未启用时为 null。 */
+let writableRootsRefresh = null
+
+/** 开关变化后重算已有会话的授权。 */
+export function refreshWritableRoots() {
+  if (typeof writableRootsRefresh === 'function') writableRootsRefresh()
+}
+
+
+/** 由 Host 路由在读取或写入项目后更新快照，并重算已有会话的授权。 */
 export function refreshProjectCache(projects) {
   projectsCache = Array.isArray(projects) ? projects : []
+  refreshWritableRoots()
 }
 
 /** 转义会改变 Markdown/HTML 结构的字符，防止项目名等外部内容变成指令。 */
@@ -254,4 +264,104 @@ export function applySessionContext(ctx) {
   } catch (error) {
     ctx.logger?.warn?.(`dsh-project: cannot register session context: ${error instanceof Error ? error.message : String(error)}`)
   }
+}
+
+/**
+ * 给项目主工作区的会话注册成员工作区可写根。
+ *
+ * 只在用户显式开启、且 Session 的工作目录等于某个项目主工作区时注册；
+ * Session 释放时移除。成员或主工作区变化后由当前会话的下次创建/显式刷新重建。
+ *
+ * @param ctx Cordis 上下文
+ */
+export function applyWritableRoots(ctx) {
+  const sandboxPolicy = ctx.get('sandboxPolicy')
+  if (sandboxPolicy === undefined || sandboxPolicy === null || typeof sandboxPolicy.registerWritableRoot !== 'function') {
+    ctx.logger?.warn?.('dsh-project: sandboxPolicy is unavailable; writable roots disabled')
+    return
+  }
+  const sessionGrants = new WeakMap()
+
+  const revoke = (session) => {
+    const state = sessionGrants.get(session)
+    if (state === undefined) return
+    sessionGrants.delete(session)
+    for (const dispose of state.disposers) {
+      try {
+        dispose()
+      } catch {
+        /* 已释放 */
+      }
+    }
+  }
+
+  const wantedRoots = (cwd) => {
+    if (writableRootsEnabled !== true) return []
+    const project = projectsCache.find((entry) => entry.mainPath === cwd)
+    if (project === undefined) return null
+    return project.members
+      .filter((member) => member.registered !== false
+        && typeof member.path === 'string'
+        && member.path !== ''
+        && member.path !== project.mainPath)
+      .map((member) => member.path)
+  }
+
+  const applyTo = (session) => {
+    const cwd = session?.header?.cwd
+    if (typeof cwd !== 'string' || cwd === '') return
+    const roots = wantedRoots(cwd)
+    if (roots === null || roots === undefined) {
+      revoke(session)
+      return
+    }
+    const state = sessionGrants.get(session)
+    if (state !== undefined && state.roots.length === roots.length && state.roots.every((root, index) => root === roots[index])) return
+    revoke(session)
+    const disposers = []
+    for (const directory of roots) {
+      try {
+        const dispose = sandboxPolicy.registerWritableRoot(session, directory)
+        if (typeof dispose === 'function') disposers.push(dispose)
+      } catch (error) {
+        ctx.logger?.warn?.(`dsh-project: cannot grant ${directory}: ${error instanceof Error ? error.message : String(error)}`)
+      }
+    }
+    sessionGrants.set(session, { roots, disposers })
+  }
+
+  const liveSessions = new Set()
+  ctx.on('session/created', (session) => {
+    liveSessions.add(session)
+    applyTo(session)
+  })
+  ctx.on('session/disposed', (session) => {
+    liveSessions.delete(session)
+    revoke(session)
+  })
+
+  /* 开关或项目数据变化后，重算已有会话的授权。 */
+  const refresh = () => {
+    for (const session of liveSessions) applyTo(session)
+  }
+  writableRootsRefresh = refresh
+  ctx.effect(() => () => {
+    writableRootsRefresh = null
+    for (const session of liveSessions) revoke(session)
+    liveSessions.clear()
+  }, 'dsh-project: writable roots')
+}
+
+/** 运行时开关：由 Host 路由设置，默认关闭。 */
+let writableRootsEnabled = false
+
+/** 设置是否为主会话注册成员工作区可写根，并立即重算。 */
+export function setWritableRootsEnabled(enabled) {
+  writableRootsEnabled = enabled === true
+  refreshWritableRoots()
+}
+
+/** 读取当前开关状态。 */
+export function isWritableRootsEnabled() {
+  return writableRootsEnabled
 }

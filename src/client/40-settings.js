@@ -39,6 +39,12 @@ G.SettingsSection = function SettingsSection() {
     }
   }, [])
 
+  /* 页面重载后把本地设置重新同步给 Host；Host 状态不持久化，需要客户端推动。 */
+  useEffect(() => {
+    const settings = G.readSettings()
+    void G.api('context.configure', { writableRoots: settings.projectWriteAccess === true }).catch(() => {})
+  }, [])
+
   const update = (patch) => {
     G.writeSettings({ ...G.readSettings(), ...patch })
   }
@@ -92,6 +98,13 @@ G.SettingsSection = function SettingsSection() {
     settingsRow('settings.projectAutoContext', 'settings.projectAutoContextHint', h(G.Toggle, {
       checked: settings.projectAutoContext === true,
       onChange: (next) => update({ projectAutoContext: next }),
+    })),
+    settingsRow('settings.projectWriteAccess', 'settings.projectWriteAccessHint', h(G.Toggle, {
+      checked: settings.projectWriteAccess === true,
+      onChange: (next) => {
+        update({ projectWriteAccess: next })
+        void G.api('context.configure', { writableRoots: next }).catch((error) => G.toast(G.errorMessage(error)))
+      },
     })),
     settingsRow('settings.rememberProject', 'settings.rememberProjectHint', h(G.Toggle, {
       checked: settings.rememberProject === true,

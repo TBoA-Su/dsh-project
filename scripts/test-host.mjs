@@ -18,7 +18,14 @@ import {
   saveProject,
   readProjectContext,
 } from '../host/project.js'
-import { applySessionContext, refreshProjectCache, renderSessionContext } from '../host/context.js'
+import {
+  applySessionContext,
+  applyWritableRoots,
+  isWritableRootsEnabled,
+  refreshProjectCache,
+  renderSessionContext,
+  setWritableRootsEnabled,
+} from '../host/context.js'
 
 function createContext(paths) {
   const workspaces = paths.map((path, index) => ({
@@ -372,6 +379,81 @@ test('omits session context when the project is too large', () => {
   }
   const text = renderSessionContext(project)
   assert.ok(text.length === 0 || text.length <= 8192, 'session context must respect its byte budget')
+})
+
+test('grants member writable roots only when enabled', async () => {
+  await withDirs(['main', 'member'], async ([main, member]) => {
+    const grants = []
+    const handlers = {}
+    const ctx = {
+      get(name) {
+        if (name !== 'sandboxPolicy') return undefined
+        return {
+          registerWritableRoot(session, directory) {
+            grants.push({ session, directory })
+            return () => { grants.push({ session, directory, released: true }) }
+          },
+        }
+      },
+      on(name, handler) { handlers[name] = handler },
+      effect() {},
+      logger: { warn() {} },
+    }
+
+    const source = createContext([main, member])
+    const project = await createProject(source, { mainPath: main, name: 'Demo' })
+    await saveProject(source, { mainPath: main, revision: 1, name: 'Demo', members: [main, member] })
+    refreshProjectCache([(await listProjects(source)).projects[0]])
+
+    applyWritableRoots(ctx)
+    const session = { header: { cwd: main } }
+
+    setWritableRootsEnabled(false)
+    handlers['session/created'](session)
+    assert.equal(grants.length, 0, 'disabled must not grant anything')
+
+    setWritableRootsEnabled(true)
+    handlers['session/created'](session)
+    assert.equal(grants.length, 1, 'enabled grants each member root once')
+    assert.equal(grants[0].directory, member)
+    assert.equal(grants[0].session, session)
+
+    handlers['session/created'](session)
+    assert.equal(grants.length, 1, 'repeat creation must not duplicate grants')
+
+    handlers['session/disposed'](session)
+    assert.ok(grants.some((entry) => entry.released === true), 'disposal must release grants')
+
+    setWritableRootsEnabled(false)
+    assert.equal(isWritableRootsEnabled(), false)
+    assert.ok(project.mainPath === main)
+  })
+})
+
+test('does not grant roots to non-project sessions', async () => {
+  await withDirs(['main', 'member', 'other'], async ([main, member, other]) => {
+    const grants = []
+    const handlers = {}
+    const ctx = {
+      get(name) {
+        if (name !== 'sandboxPolicy') return undefined
+        return { registerWritableRoot: (session, directory) => { grants.push(directory); return () => {} } }
+      },
+      on(name, handler) { handlers[name] = handler },
+      effect() {},
+      logger: { warn() {} },
+    }
+    const source = createContext([main, member, other])
+    await createProject(source, { mainPath: main, name: 'Demo' })
+    await saveProject(source, { mainPath: main, revision: 1, name: 'Demo', members: [main, member] })
+    refreshProjectCache([(await listProjects(source)).projects[0]])
+
+    applyWritableRoots(ctx)
+    setWritableRootsEnabled(true)
+    handlers['session/created']({ header: { cwd: other } })
+    assert.equal(grants.length, 0, 'unrelated workspace must get no grant')
+    setWritableRootsEnabled(false)
+  })
 })
 
 test('reports invalid project files without failing the whole list', async () => {
