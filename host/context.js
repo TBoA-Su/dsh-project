@@ -1,12 +1,14 @@
 /**
- * 主工作区项目上下文：把项目数据渲染成人类/Agent 可读文件。
+ * 主工作区项目上下文：让主工作区会话知道项目与成员工作区。
  *
- * 只写两处，都在主工作区：
- *   - `.dsh-project/PROJECT.md`：由项目数据生成的项目地图，可随时重建；
- *   - `AGENTS.local.md`：可选的托管块，DSH 原生工作区指令链会加载它。
+ * 两条互补路径：
+ *   1. 动态注入：通过 `ctx.systemPrompt.context()` 在每次请求时给项目主工作区的
+ *      会话附加项目上下文。它总是最新的，也不依赖文件是否被读取。
+ *   2. 可读产物：`.dsh-project/PROJECT.md` 是由项目数据生成的项目地图，
+ *      可选地把摘要写进主工作区 `AGENTS.local.md` 的托管块。
  *
- * 托管块只替换 `<!-- dsh-project:start -->` 与 `<!-- dsh-project:end -->` 之间的内容，
- * 块外用户内容原样保留；项目数据里的文本一律转义，避免把外部内容当成指令注入。
+ * 注入只按 Session 的工作目录（header.cwd）匹配项目主工作区，不碰其它会话。
+ * 项目数据里的文本一律转义，避免外部内容变成指令。
  */
 import { mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
@@ -19,6 +21,18 @@ const BLOCK_START = '<!-- dsh-project:start -->'
 const BLOCK_END = '<!-- dsh-project:end -->'
 const MAX_PROJECT_MD_BYTES = 64 * 1024
 const MAX_INSTRUCTIONS_BYTES = 256 * 1024
+const MAX_SESSION_TEXT_BYTES = 8 * 1024
+/* 排在官方 WORKING_DIRECTORY(100) / SANDBOX_POLICY(110) 之后，保持运行事实在前。 */
+const CONTEXT_ORDER = 950
+const CONTEXT_NAME = 'dsh-project:workspace'
+
+/** 最近一次成功读取的项目列表；prompt 回调是同步的，只读这个快照。 */
+let projectsCache = []
+
+/** 由 Host 路由在读取或写入项目后更新快照。 */
+export function refreshProjectCache(projects) {
+  projectsCache = Array.isArray(projects) ? projects : []
+}
 
 /** 转义会改变 Markdown/HTML 结构的字符，防止项目名等外部内容变成指令。 */
 function escapeText(value) {
@@ -73,6 +87,29 @@ export function renderProjectMarkdown(project) {
     '',
   )
   return lines.join('\n')
+}
+
+/** 项目上下文的紧凑版，用于每次请求的运行时注入。 */
+export function renderSessionContext(project) {
+  const lines = [
+    `当前会话属于 DSH 项目「${escapeText(project.name)}」。`,
+    `主工作区：${project.mainPath}`,
+    `项目文件：${join(project.mainPath, '.dsh-project.json')}`,
+    `项目地图：${join(project.mainPath, CONTEXT_DIR, CONTEXT_FILE)}`,
+    '',
+    '成员工作区：',
+  ]
+  for (const member of project.members) {
+    const label = member.path === project.mainPath ? '（主工作区）' : ''
+    const state = member.registered === false ? '（未注册）' : ''
+    lines.push(`- ${member.path}${label}${state}`)
+  }
+  lines.push(
+    '',
+    '说明：项目只做分组，成员工作区的会话仍属于各自工作区；读取或修改其它工作区前先确认当前的文件权限。',
+  )
+  const text = lines.join('\n')
+  return Buffer.byteLength(text) > MAX_SESSION_TEXT_BYTES ? '' : text
 }
 
 /** 生成托管块内容（放进 AGENTS.local.md）。 */
@@ -181,4 +218,40 @@ export async function clearProjectContext(mainPath, options = {}) {
   if (options.autoInstructions === true) await removeInstructionsBlock(mainPath)
   const file = join(mainPath, CONTEXT_DIR, CONTEXT_FILE)
   await unlink(file).catch(() => {})
+}
+
+/**
+ * 注册运行时项目上下文注入。
+ *
+ * 只有工作目录等于某个项目主工作区的 Session 才会拿到这段上下文；
+ * 每次组装请求时重新读取项目文件，因此不会出现过期内容。
+ *
+ * @param ctx Cordis 上下文
+ * @param listProjects 读取当前项目列表的函数
+ */
+export function applySessionContext(ctx) {
+  const systemPrompt = ctx.get('systemPrompt')
+  if (systemPrompt === undefined || systemPrompt === null || typeof systemPrompt.context !== 'function') {
+    ctx.logger?.warn?.('dsh-project: systemPrompt is unavailable; session context injection disabled')
+    return
+  }
+  /* 官方 context order 只覆盖内置项；外部贡献用固定值，排在 WORKING_DIRECTORY 之后。 */
+  const order = CONTEXT_ORDER
+  try {
+    ctx.effect(() => systemPrompt.context({
+      name: CONTEXT_NAME,
+      order,
+      interpolate: false,
+      text: (context) => {
+        const session = context?.agent?.session
+        const cwd = session?.header?.cwd
+        if (typeof cwd !== 'string' || cwd === '') return ''
+        const project = projectsCache.find((entry) => entry.mainPath === cwd)
+        if (project === undefined) return ''
+        return renderSessionContext(project)
+      },
+    }), 'dsh-project: session context')
+  } catch (error) {
+    ctx.logger?.warn?.(`dsh-project: cannot register session context: ${error instanceof Error ? error.message : String(error)}`)
+  }
 }

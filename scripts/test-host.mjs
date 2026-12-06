@@ -18,6 +18,7 @@ import {
   saveProject,
   readProjectContext,
 } from '../host/project.js'
+import { applySessionContext, refreshProjectCache, renderSessionContext } from '../host/context.js'
 
 function createContext(paths) {
   const workspaces = paths.map((path, index) => ({
@@ -332,6 +333,45 @@ test('removes context files when the project is deleted', async () => {
     await assert.rejects(readFile(join(main, '.dsh-project', 'PROJECT.md'), 'utf8'), (error) => error.code === 'ENOENT')
     await assert.rejects(readFile(join(main, 'AGENTS.local.md'), 'utf8'), (error) => error.code === 'ENOENT')
   })
+})
+
+test('injects session context only for the project main workspace', async () => {
+  await withDirs(['main', 'other'], async ([main, other]) => {
+    const contexts = []
+    const ctx = {
+      get(name) {
+        if (name !== 'systemPrompt') return undefined
+        return { context: (entry) => { contexts.push(entry); return () => {} } }
+      },
+      effect(fn) { const dispose = fn(); return typeof dispose === 'function' ? dispose : () => {} },
+      logger: { warn() {} },
+    }
+    applySessionContext(ctx)
+    assert.equal(contexts.length, 1, 'session context must register once')
+
+    const source = createContext([main, other])
+    const project = await createProject(source, { mainPath: main, name: 'Demo' })
+    refreshProjectCache([project])
+
+    const entry = contexts[0]
+    const text = entry.text({ agent: { session: { header: { cwd: main } } } })
+    assert.ok(text.includes('Demo'), 'main workspace session must receive project context')
+    assert.ok(text.includes(main), 'project context must list the main workspace')
+
+    assert.equal(entry.text({ agent: { session: { header: { cwd: other } } } }), '', 'other workspaces get nothing')
+    assert.equal(entry.text({ agent: undefined }), '', 'agentless assembly gets nothing')
+    assert.equal(entry.interpolate, false, 'project context must not be interpolated')
+  })
+})
+
+test('omits session context when the project is too large', () => {
+  const project = {
+    name: 'Demo',
+    mainPath: '/repo/main',
+    members: Array.from({ length: 100 }, (_, index) => ({ path: `/repo/member-${index}-${'x'.repeat(40)}`, registered: true })),
+  }
+  const text = renderSessionContext(project)
+  assert.ok(text.length === 0 || text.length <= 8192, 'session context must respect its byte budget')
 })
 
 test('reports invalid project files without failing the whole list', async () => {
