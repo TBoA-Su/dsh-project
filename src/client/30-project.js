@@ -14,6 +14,19 @@ G.openProjectSession = null
 const projectSamePath = G.projectSamePath
 const projectTime = G.projectTime
 
+const PINNED_PROJECTS_KEY = 'pinnedProjects'
+const RECENT_PROJECTS_KEY = 'recentProjects'
+const MAX_RECENT_PROJECTS = 12
+
+function readProjectPaths(key) {
+  const value = G.storage.get(key, [])
+  return Array.isArray(value) ? value.filter((path) => typeof path === 'string' && path !== '') : []
+}
+
+function storeProjectPaths(key, paths) {
+  G.storage.set(key, paths)
+}
+
 function ProjectPanelBody(props) {
   G.useLocaleVersion()
   const settings = G.useSettings()
@@ -21,7 +34,7 @@ function ProjectPanelBody(props) {
   const rightbar = props !== null && props !== undefined && props.rightbar === true
   const sessionOpen = rightbar ? 'navigate' : settings.sessionOpen === 'embed' ? 'embed' : 'navigate'
   const { loading, projects, hostWorkspaces, errors, refresh } = G.useProjectsData()
-  const { sessionsService, workspacesService, sessions, workspaces, findWorkspace, sessionsOf } = G.useProjectWorkspaceLookup(hostWorkspaces)
+  const { sessionsService, workspacesService, sessions, workspaces, findWorkspace, sessionsOf, archivedSessionsOf } = G.useProjectWorkspaceLookup(hostWorkspaces)
 
   const initialSession = typeof G.openProjectSession === 'string' ? G.openProjectSession : null
 
@@ -39,6 +52,10 @@ function ProjectPanelBody(props) {
   const [selectedSessionId, setSelectedSessionId] = useState(initialSession)
   const [pendingSessionId, setPendingSessionId] = useState(initialSession)
   const [sessionBinding, setSessionBinding] = useState(null)
+  const [pinnedProjects, setPinnedProjects] = useState(() => readProjectPaths(PINNED_PROJECTS_KEY))
+  const [recentProjects, setRecentProjects] = useState(() => readProjectPaths(RECENT_PROJECTS_KEY))
+  const [projectQuery, setProjectQuery] = useState('')
+  const [projectFilter, setProjectFilter] = useState('all')
   useEffect(() => {
     G.openProjectSession = null
   }, [])
@@ -49,6 +66,8 @@ function ProjectPanelBody(props) {
   const [deleteTarget, setDeleteTarget] = useState(null)
   const [deleteWorkspaces, setDeleteWorkspaces] = useState(false)
   const [archiveTarget, setArchiveTarget] = useState(null)
+  const [renameTarget, setRenameTarget] = useState(null)
+  const [renameDraft, setRenameDraft] = useState('')
 
   /* 记录一次面板挂载（诊断用途，不阻塞渲染）。 */
   useEffect(() => {
@@ -74,15 +93,37 @@ function ProjectPanelBody(props) {
     }
   }, [menuProjectPath])
 
+  const rememberRecentProject = useCallback((path) => {
+    if (typeof path !== 'string' || path === '') return
+    setRecentProjects((current) => {
+      const next = [path, ...current.filter((item) => !projectSamePath(item, path))].slice(0, MAX_RECENT_PROJECTS)
+      storeProjectPaths(RECENT_PROJECTS_KEY, next)
+      return next
+    })
+  }, [])
+
+  const togglePinnedProject = useCallback((project) => {
+    if (project === null || project === undefined || typeof project.mainPath !== 'string') return
+    setPinnedProjects((current) => {
+      const pinned = current.some((path) => projectSamePath(path, project.mainPath))
+      const next = pinned
+        ? current.filter((path) => !projectSamePath(path, project.mainPath))
+        : [project.mainPath, ...current]
+      storeProjectPaths(PINNED_PROJECTS_KEY, next)
+      return next
+    })
+  }, [])
+
   const openProject = useCallback((path) => {
     if (typeof path !== 'string' || path === '') return
     G.openProjectPath = path
     if (G.readSettings().rememberProject === true) G.storage.set('openProjectPath', path)
+    rememberRecentProject(path)
     setOpenProjectPath(path)
     setSelectedSessionId(null)
     setPendingSessionId(null)
     setSessionBinding(null)
-  }, [])
+  }, [rememberRecentProject])
 
   const backToProjects = useCallback(() => {
     G.openProjectPath = ''
@@ -108,10 +149,20 @@ function ProjectPanelBody(props) {
     ? null
     : projects.find((project) => projectSamePath(project.mainPath, openProjectPath)) ?? null
 
+  useEffect(() => {
+    if (selectedProject !== null) rememberRecentProject(selectedProject.mainPath)
+  }, [selectedProject?.mainPath, rememberRecentProject])
+
   const mainMember = selectedProject === null
     ? undefined
     : selectedProject.members.find((member) => projectSamePath(member.path, selectedProject.mainPath))
   const mainSessions = selectedProject === null || mainMember === undefined ? [] : sessionsOf(mainMember.path)
+  const archivedGroups = selectedProject === null
+    ? []
+    : selectedProject.members
+      .map((member) => ({ member, sessions: archivedSessionsOf(member.path) }))
+      .filter((group) => group.sessions.length > 0)
+  const archivedTotal = archivedGroups.reduce((total, group) => total + group.sessions.length, 0)
 
   /* 非内嵌模式不需要保留 selectedSession/reference。 */
   useEffect(() => {
@@ -448,6 +499,62 @@ function ProjectPanelBody(props) {
     await archiveSession(target, { stopActivity: true })
   }, [archiveTarget, archiveSession])
 
+  const unarchiveSessionApi = useCallback(() => {
+    const uiWorkspace = G.ctx === null || G.ctx === undefined ? undefined : G.ctx.get('uiWorkspace')
+    if (uiWorkspace !== undefined && uiWorkspace !== null && typeof uiWorkspace.unarchiveSession === 'function') {
+      return (sessionId) => uiWorkspace.unarchiveSession(sessionId)
+    }
+    const workspaces = G.ctx === null || G.ctx === undefined ? undefined : G.ctx.get('workspaces')
+    if (workspaces !== undefined && workspaces !== null && typeof workspaces.unarchiveSession === 'function') {
+      return (sessionId) => workspaces.unarchiveSession(sessionId)
+    }
+    return null
+  }, [])
+
+  const restoreSession = useCallback(async (session) => {
+    if (session === null || session === undefined) return
+    const api = unarchiveSessionApi()
+    if (api === null) {
+      G.toast(t('project.unarchiveUnavailable'))
+      return
+    }
+    await runBusy(async () => {
+      await api(session.id)
+      await refresh()
+      G.toast(t('project.sessionRestored'))
+    })
+  }, [unarchiveSessionApi, runBusy, refresh, t])
+
+  const openRenameSession = useCallback((session) => {
+    if (session === null || session === undefined) return
+    setRenameTarget(session)
+    setRenameDraft(session.displayTitle ?? '')
+    setModal({ type: 'renameSession' })
+  }, [])
+
+  const confirmRenameSession = useCallback(async () => {
+    const target = renameTarget
+    const title = renameDraft.trim()
+    if (target === null || title === '') return
+    await runBusy(async () => {
+      if (sessionsService === undefined || sessionsService === null || typeof sessionsService.using !== 'function') {
+        throw new Error(t('project.sessionUnavailable'))
+      }
+      const result = await sessionsService.using(
+        target.id,
+        { source: 'dsh-project' },
+        (reference) => reference.binding.session.rename(title),
+      )
+      if (result === null || typeof result !== 'object' || result.ok !== true) {
+        throw new Error(result?.error?.message ?? t('project.renameSessionFailed'))
+      }
+      setModal(null)
+      setRenameTarget(null)
+      await refresh()
+      G.toast(t('project.sessionRenamed'))
+    })
+  }, [renameTarget, renameDraft, runBusy, sessionsService, t, refresh])
+
   const sessionRow = (session) => {
     const active = sessionOpen === 'embed' && session.id === selectedSessionId
     return h('div', { key: session.id, className: G.classNames('dside-project-session-row', active && 'is-active') },
@@ -461,16 +568,27 @@ function ProjectPanelBody(props) {
       h('span', { className: 'dside-project-session-name' }, session.displayTitle ?? t('project.sessionUntitled')),
       session.running === true ? h(G.Spinner, { size: 10 }) : null,
       h('span', { className: 'dside-project-session-time' }, projectTime(session.updatedAt))),
-      h(G.IconBtn, {
-        icon: 'archive',
-        size: 14,
-        title: t('project.archiveSession'),
-        className: 'dside-project-session-archive',
-        onClick: (event) => {
-          event.stopPropagation()
-          void archiveSession(session)
-        },
-      }))
+      h('div', { className: 'dside-project-session-actions' },
+        h(G.IconBtn, {
+          icon: 'edit',
+          size: 14,
+          title: t('project.renameSession'),
+          className: 'dside-project-session-action',
+          onClick: (event) => {
+            event.stopPropagation()
+            openRenameSession(session)
+          },
+        }),
+        h(G.IconBtn, {
+          icon: 'archive',
+          size: 14,
+          title: t('project.archiveSession'),
+          className: 'dside-project-session-action',
+          onClick: (event) => {
+            event.stopPropagation()
+            void archiveSession(session)
+          },
+        })))
   }
 
   const workspaceBlock = (member, isMain) => {
@@ -515,6 +633,72 @@ function ProjectPanelBody(props) {
       h('div', { className: 'dside-project-errors-title' }, t('project.errors')),
       errors.map((error) => h('div', { key: error.mainPath, className: 'dside-project-warning', title: error.message }, error.mainPath)))
 
+  const orderedProjects = useMemo(() => {
+    const originalOrder = new Map(projects.map((project, index) => [project.mainPath, index]))
+    const isPinned = (project) => pinnedProjects.some((path) => projectSamePath(path, project.mainPath))
+    const recentRank = (project) => {
+      const index = recentProjects.findIndex((path) => projectSamePath(path, project.mainPath))
+      return index < 0 ? Number.MAX_SAFE_INTEGER : index
+    }
+    return [...projects].sort((a, b) => {
+      const pinDelta = Number(isPinned(b)) - Number(isPinned(a))
+      if (pinDelta !== 0) return pinDelta
+      const recentDelta = recentRank(a) - recentRank(b)
+      if (recentDelta !== 0) return recentDelta
+      return (originalOrder.get(a.mainPath) ?? 0) - (originalOrder.get(b.mainPath) ?? 0)
+    })
+  }, [projects, pinnedProjects, recentProjects])
+
+  const visibleProjects = useMemo(() => {
+    const query = projectQuery.trim().toLocaleLowerCase()
+    return orderedProjects.filter((project) => {
+      if (projectFilter === 'pinned' && !pinnedProjects.some((path) => projectSamePath(path, project.mainPath))) return false
+      if (query === '') return true
+      const haystack = [
+        project.name,
+        project.mainPath,
+        ...project.members.flatMap((member) => [member.title, member.path]),
+      ].join('\n').toLocaleLowerCase()
+      return haystack.includes(query)
+    })
+  }, [orderedProjects, projectFilter, projectQuery, pinnedProjects])
+
+  const invalidProjectCount = projects.filter((project) => project.members.some((member) => member.registered === false)).length
+  const emptyProjectCount = projects.filter((project) => project.members.length <= 1).length
+
+  const projectToolbar = h('div', { className: 'dside-project-toolbar' },
+    h(G.TextInput, {
+      value: projectQuery,
+      placeholder: t('project.searchPlaceholder'),
+      className: 'dside-project-search',
+      onChange: setProjectQuery,
+    }),
+    h('div', { className: 'dside-project-filters', role: 'group', 'aria-label': t('project.filterLabel') },
+      h('button', {
+        type: 'button',
+        className: G.classNames('dside-project-filter', projectFilter === 'all' && 'is-active'),
+        onClick: () => setProjectFilter('all'),
+      }, t('project.filterAll')),
+      h('button', {
+        type: 'button',
+        className: G.classNames('dside-project-filter', projectFilter === 'pinned' && 'is-active'),
+        onClick: () => setProjectFilter('pinned'),
+      }, t('project.filterPinned'))))
+
+  const projectIssues = invalidProjectCount === 0 && emptyProjectCount === 0
+    ? null
+    : h('div', { className: 'dside-project-issues' },
+      invalidProjectCount > 0
+        ? h('span', { className: 'dside-project-issue' },
+          h(G.Icon, { name: 'warning', size: 13 }),
+          h('span', null, t('project.issuesInvalid', { n: invalidProjectCount })))
+        : null,
+      emptyProjectCount > 0
+        ? h('span', { className: 'dside-project-issue' },
+          h(G.Icon, { name: 'folder', size: 13 }),
+          h('span', null, t('project.issuesEmpty', { n: emptyProjectCount })))
+        : null)
+
   const picker = h('div', { className: 'dside-project-picker' },
     projects.length === 0
       ? h(G.Empty, {
@@ -524,7 +708,15 @@ function ProjectPanelBody(props) {
         action: h(G.Btn, { variant: 'primary', icon: 'plus', title: t('project.create'), onClick: openCreate }, t('project.create')),
       })
       : h('div', { className: 'dside-project-picker-list' },
-        projects.map((project) => h('div', {
+        projectToolbar,
+        projectIssues,
+        visibleProjects.length === 0
+          ? h(G.Empty, {
+            icon: 'search',
+            title: t('project.noMatches'),
+            description: t('project.noMatchesHint'),
+          })
+          : visibleProjects.map((project) => h('div', {
           key: project.mainPath,
           className: G.classNames('dside-project-picker-row', menuProjectPath === project.mainPath && 'is-menu-open'),
         },
@@ -538,8 +730,24 @@ function ProjectPanelBody(props) {
         h('span', { className: 'dside-project-picker-text' },
           h('span', { className: 'dside-project-picker-name' }, project.name),
           h('span', { className: 'dside-project-picker-meta' }, project.mainPath)),
+        project.members.some((member) => member.registered === false)
+          ? h('span', { className: 'dside-project-picker-warning', title: t('project.invalidBadge') }, h(G.Icon, { name: 'warning', size: 13 }))
+          : null,
         h('span', { className: 'dside-project-picker-count' }, t('project.memberCount', { n: project.members.length })),
         h(G.Icon, { name: 'chevron-right', size: 14, className: 'dside-project-picker-chevron' })),
+        (() => {
+          const pinned = pinnedProjects.some((path) => projectSamePath(path, project.mainPath))
+          return h(G.IconBtn, {
+            icon: 'star',
+            title: t(pinned ? 'project.unpin' : 'project.pin'),
+            pressed: pinned,
+            className: G.classNames('dside-project-picker-pin', pinned && 'is-pinned'),
+            onClick: (event) => {
+              event.stopPropagation()
+              togglePinnedProject(project)
+            },
+          })
+        })(),
         h('div', { className: 'dside-project-picker-menu-wrap', onMouseDown: (event) => event.stopPropagation() },
           h(G.IconBtn, {
             icon: 'more',
@@ -618,6 +826,11 @@ function ProjectPanelBody(props) {
       h('div', { className: 'dside-project-header-actions' },
         h(G.Btn, { variant: 'primary', size: 'sm', icon: 'plus', title: t('project.newMainSession'), onClick: () => void createSession(selectedProject.mainPath) }, t('project.newMainSession')),
         h(G.Btn, { variant: 'outline', size: 'sm', icon: 'folder', title: t('project.addWorkspace'), onClick: openAdd, disabled: busy }, t('project.addWorkspace')),
+        h(G.IconBtn, {
+          icon: 'archive',
+          title: t('project.archivedSessions'),
+          onClick: () => setModal({ type: 'archivedSessions' }),
+        }),
         sessionOpen === 'embed' && selectedSessionId !== null
           ? h(G.IconBtn, {
             icon: 'external',
@@ -679,6 +892,30 @@ function ProjectPanelBody(props) {
     ? draft.newPath.trim() !== ''
     : draft.selectValue !== ''
 
+  const archivedContent = archivedTotal === 0
+    ? h(G.Empty, {
+      icon: 'archive',
+      title: t('project.noArchived'),
+      description: t('project.noArchivedHint'),
+    })
+    : h('div', { className: 'dside-archive-list' },
+      archivedGroups.map((group) => {
+        const rows = group.sessions.map((session) => h('div', { key: session.id, className: 'dside-archive-row' },
+          h('span', { className: 'dside-archive-name' }, session.displayTitle ?? t('project.sessionUntitled')),
+          h(G.Btn, {
+            variant: 'outline',
+            size: 'sm',
+            icon: 'unarchive',
+            disabled: busy,
+            onClick: () => void restoreSession(session),
+          }, t('project.restoreSession'))))
+        return h('section', { key: group.member.path, className: 'dside-archive-group' },
+          h('div', { className: 'dside-archive-title' },
+            h('span', null, group.member.title),
+            h('span', { className: 'dside-archive-path' }, group.member.path)),
+          rows)
+      }))
+
   const modalNode = modal === null ? null : (() => {
     if (modal.type === 'create') {
       return h(G.Modal, {
@@ -728,6 +965,36 @@ function ProjectPanelBody(props) {
           maxLength: 120,
           value: draft.name,
           onChange: (value) => setDraft((current) => ({ ...current, name: value })),
+        })))
+    }
+    if (modal.type === 'archivedSessions') {
+      return h(G.Modal, {
+        title: t('project.archivedSessions'),
+        wide: true,
+        onClose: () => setModal(null),
+        footer: [
+          h(G.Btn, { key: 'close', variant: 'ghost', onClick: () => setModal(null) }, t('common.close')),
+        ],
+      }, archivedContent)
+    }
+    if (modal.type === 'renameSession') {
+      return h(G.Modal, {
+        title: t('project.renameSession'),
+        onClose: () => {
+          setModal(null)
+          setRenameTarget(null)
+        },
+        footer: [
+          h(G.Btn, { key: 'cancel', variant: 'ghost', onClick: () => { setModal(null); setRenameTarget(null) } }, t('common.cancel')),
+          h(G.Btn, { key: 'confirm', variant: 'primary', disabled: busy || renameDraft.trim() === '', onClick: () => void confirmRenameSession() }, t('common.save')),
+        ],
+      },
+      h(G.Field, { label: t('project.sessionName') },
+        h(G.TextInput, {
+          autoFocus: true,
+          maxLength: 120,
+          value: renameDraft,
+          onChange: setRenameDraft,
         })))
     }
     if (modal.type === 'archive') {

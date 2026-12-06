@@ -311,6 +311,7 @@ G.IconBtn = function IconBtn(props) {
     className: G.classNames('dside-iconbtn', props.className),
     title: props.title,
     'aria-label': props.title,
+    'aria-pressed': props.pressed === undefined ? undefined : props.pressed === true,
     disabled: props.disabled === true,
     onClick: props.disabled === true ? undefined : props.onClick,
   }, props.children ?? h(G.Icon, { name: props.icon ?? 'more', size: typeof props.size === 'number' ? props.size : 15 }))
@@ -339,6 +340,7 @@ G.TextInput = function TextInput(props) {
     value: props.value ?? '',
     placeholder: props.placeholder,
     maxLength: props.maxLength,
+    'data-autofocus': props.autoFocus === true ? 'true' : undefined,
     spellCheck: false,
     disabled: props.disabled === true,
     onChange: (event) => props.onChange?.(event.target.value, event),
@@ -511,25 +513,31 @@ G.Field = function Field(props) {
 /** 面板内的模态层（绝对定位在项目面板内，不覆盖 DSH 其它区域）。 */
 G.Modal = function Modal(props) {
   const ref = useRef(null)
+  /* onClose 每次渲染都是新函数；放进依赖会让输入时反复执行挂载 effect 并抢走焦点。 */
+  const onCloseRef = useRef(props.onClose)
+  onCloseRef.current = props.onClose
   useEffect(() => {
     const onKey = (event) => {
       if (event.key === 'Escape') {
         event.stopPropagation()
-        props.onClose?.()
+        onCloseRef.current?.()
       }
     }
     const node = ref.current
     if (node === null) return () => {}
     node.addEventListener('keydown', onKey)
+    /* 只在挂载时聚焦一次；优先输入框，绝不再把焦点交给关闭按钮。 */
     const timer = window.setTimeout(() => {
-      const focusable = node.querySelector('[data-autofocus="true"], input, textarea, select, button')
+      const preferred = node.querySelector('[data-autofocus="true"]')
+      const input = node.querySelector('input:not([type="hidden"]), textarea, select')
+      const focusable = preferred !== null ? preferred : input
       if (focusable !== null) focusable.focus()
     }, 30)
     return () => {
       node.removeEventListener('keydown', onKey)
       window.clearTimeout(timer)
     }
-  }, [props.onClose])
+  }, [])
   return h('div', {
     ref,
     className: G.classNames('dside-modal-layer', props.className),
@@ -648,17 +656,22 @@ G.CSS = `
 .dside-input::placeholder { color: color-mix(in srgb, var(--dside-text-dim) 78%, transparent); }
 .dside-select { position: relative; display: inline-flex; flex-direction: column; width: 100%; min-width: 0; }
 .dside-select-trigger {
-  display: flex; align-items: center; gap: 8px; width: 100%; height: 32px; padding: 0 10px;
-  border-radius: 8px; border: 1px solid var(--dsw-alias-border-l2, var(--dside-border-strong));
-  background: var(--dside-bg); color: var(--dside-text); font: inherit; font-size: 13px;
+  display: flex; align-items: center; gap: 12px; width: 100%; height: 36px; padding: 0 14px;
+  border: none; border-radius: var(--dsw-radius-md, 10px);
+  background: var(--dsw-alias-bg-module-platform, var(--dsw-alias-bg-layer-1, var(--dside-layer)));
+  color: var(--dsw-alias-label-primary, var(--dside-text));
+  font: inherit; font-size: 14px; line-height: 22px;
   text-align: left; cursor: pointer; outline: none;
-  transition: border-color .13s ease, background .13s ease, box-shadow .13s ease;
+  transition: background .13s ease, box-shadow .13s ease;
 }
-.dside-select-trigger:hover { background: color-mix(in srgb, var(--dside-text) 3%, var(--dside-bg)); }
-.dside-select-trigger:focus-visible, .dside-select-trigger.is-open { border-color: var(--dside-accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--dside-accent) 16%, transparent); }
-.dside-select-trigger:disabled { opacity: .5; cursor: default; }
+@media (hover: hover) {
+  .dside-select-trigger:hover:not(:disabled) { background: var(--dsw-alias-interactive-bg-hover, color-mix(in srgb, var(--dside-text) 6%, var(--dsw-alias-bg-module-platform, var(--dside-layer)))); }
+}
+.dside-select-trigger:focus-visible { box-shadow: 0 0 0 2px var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary, var(--dside-accent))); }
+.dside-select-trigger.is-open { background: var(--dsw-alias-interactive-bg-hover, color-mix(in srgb, var(--dside-text) 6%, var(--dsw-alias-bg-module-platform, var(--dside-layer)))); }
+.dside-select-trigger:disabled { color: var(--dsw-alias-label-dimmed, var(--dside-text-dim)); cursor: default; }
 .dside-select-value { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.dside-select-caret { flex: none; color: var(--dside-text-dim); transition: transform .12s ease; }
+.dside-select-caret { flex: none; color: var(--dsw-alias-label-secondary, var(--dside-text-dim)); transition: transform .12s ease; }
 .dside-select-caret.is-open { transform: rotate(180deg); }
 .dside-select-menu {
   position: fixed; z-index: 80; display: flex; flex-direction: column; gap: 1px;
@@ -721,7 +734,7 @@ G.CSS = `
 .dside-set-row-hint { margin-top: 4px; color: var(--dsw-alias-label-secondary, var(--dside-text-dim)); font-size: 12px; line-height: 18px; max-width: 400px; }
 .dside-set-row-control { flex: none; display: flex; align-items: center; gap: 8px; }
 .dside-select-sm { width: 220px; }
-.dside-select-sm .dside-select-trigger { height: 32px; }
+.dside-select-sm .dside-select-trigger { height: 36px; }
 @container (max-width: 420px) {
   .dside-set-row { flex-direction: column; align-items: stretch; gap: 10px; }
   .dside-set-row-control { justify-content: flex-start; }
@@ -765,6 +778,18 @@ G.CSS = `
   background: transparent; color: var(--dside-text); font: inherit; text-align: left; cursor: pointer;
 }
 .dside-project-picker-menu-wrap { position: relative; flex: none; margin-right: 2px; }
+.dside-project-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; width: min(760px, 100%); margin: 0 auto 10px; }
+.dside-project-search { flex: 1 1 180px; min-width: 0; }
+.dside-project-filters { flex: none; display: inline-flex; gap: 2px; padding: 2px; border-radius: 10px; background: var(--dsw-alias-bg-module-platform, var(--dside-layer)); }
+.dside-project-filter { height: 28px; padding: 0 10px; border: 0; border-radius: 8px; background: transparent; color: var(--dsw-alias-label-secondary, var(--dside-text-dim)); font: inherit; font-size: 12px; cursor: pointer; }
+.dside-project-filter.is-active { background: var(--dsw-alias-bg-base, var(--dside-bg)); color: var(--dsw-alias-label-primary, var(--dside-text)); }
+.dside-project-issues { display: flex; flex-wrap: wrap; gap: 6px; width: min(760px, 100%); margin: 0 auto 10px; }
+.dside-project-issue { display: inline-flex; align-items: center; gap: 5px; padding: 5px 8px; border-radius: 7px; background: color-mix(in srgb, var(--dsw-alias-state-warn-primary, #d97706) 9%, transparent); color: var(--dsw-alias-label-secondary, var(--dside-text-dim)); font-size: 11.5px; }
+.dside-project-issue .dside-icon { flex: none; color: var(--dsw-alias-state-warn-primary, #d97706); }
+.dside-project-picker-warning { flex: none; display: inline-flex; color: var(--dsw-alias-state-warn-primary, #d97706); }
+.dside-project-picker-pin { flex: none; width: 28px; height: 28px; color: var(--dside-text-dim); }
+.dside-project-picker-pin.is-pinned { color: var(--dsw-alias-state-warn-primary, #d97706); }
+.dside-project-picker-pin.is-pinned .dside-icon { fill: currentColor; }
 .dside-project-picker-more { width: 28px; height: 28px; color: var(--dside-text-dim); }
 .dside-project-menu {
   position: absolute; top: calc(100% + 4px); right: 0; z-index: 60;
@@ -839,13 +864,22 @@ G.CSS = `
 .dside-project-session-icon { color: var(--dside-text-dim); flex: none; }
 .dside-project-session-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dside-project-session-time { flex: none; font-size: 10.5px; color: var(--dside-text-dim); }
-.dside-project-session-archive {
-  flex: none; width: 24px; height: 24px; margin-right: 2px;
-  color: var(--dside-text-dim); opacity: 0; transition: opacity .12s ease;
+.dside-project-session-actions {
+  flex: none; display: flex; align-items: center; gap: 1px; margin-right: 2px;
+  opacity: 0; transition: opacity .12s ease;
 }
-.dside-project-session-row:hover .dside-project-session-archive,
-.dside-project-session-row:focus-within .dside-project-session-archive { opacity: 1; }
+.dside-project-session-row:hover .dside-project-session-actions,
+.dside-project-session-row:focus-within .dside-project-session-actions { opacity: 1; }
+.dside-project-session-action { width: 24px; height: 24px; color: var(--dside-text-dim); }
 .dside-project-session-row:hover .dside-project-session-time { display: none; }
+.dside-archive-list { display: flex; flex-direction: column; gap: 16px; }
+.dside-archive-group { display: flex; flex-direction: column; gap: 4px; }
+.dside-archive-title { font-size: 12px; font-weight: 600; color: var(--dsw-alias-label-primary, var(--dside-text)); padding: 0 2px; }
+.dside-archive-path { margin-left: 6px; font-size: 10.5px; font-weight: 400; color: var(--dside-text-dim); }
+.dside-archive-row { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 4px 2px; border-bottom: 1px solid color-mix(in srgb, var(--dside-border) 55%, transparent); }
+.dside-archive-row:last-child { border-bottom: 0; }
+.dside-archive-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; color: var(--dside-text); }
+.dside-archive-row .dside-btn { flex: none; }
 .dside-project-empty { padding: 3px 8px 6px 24px; font-size: 11.5px; color: var(--dside-text-dim); }
 .dside-project-warning {
   margin: 4px 8px; padding: 6px 8px; border-radius: 6px; font-size: 11.5px;

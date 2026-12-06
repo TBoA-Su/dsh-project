@@ -349,5 +349,43 @@ check('path comparison handles Windows and POSIX hosts', () => {
   assert(G.projectSamePath('/Users/Me/App', '/Users/me/app'), 'macOS default case-insensitive')
   G.hostPlatform = ''
 })
+check('settings select trigger uses native control chrome', () => {
+  const css = String(G.CSS ?? '')
+  assert(/\.dside-select-trigger\s*\{[^}]*background:\s*var\(--dsw-alias-bg-module-platform/.test(css), 'select trigger must use native module background')
+  assert(/\.dside-select-trigger\s*\{[^}]*border:\s*none/.test(css), 'select trigger must not draw a custom border')
+  assert(/\.dside-select-trigger\s*\{[^}]*height:\s*36px/.test(css), 'select trigger must match native 36px height')
+  assert(/\.dside-select-trigger\s*\{[^}]*font-size:\s*14px/.test(css), 'select trigger must match native type size')
+})
+check('project pin and recent UI assets are present', () => {
+  assert(Array.isArray(G.ICON_PATHS.star), 'pin star icon missing')
+  const css = String(G.CSS ?? '')
+  assert(css.includes('.dside-project-picker-pin.is-pinned'), 'pinned project style missing')
+})
+check('project search and issue hints are wired', () => {
+  assert(Array.isArray(G.ICON_PATHS.search), 'search icon missing')
+  const css = String(G.CSS ?? '')
+  assert(css.includes('.dside-project-toolbar'), 'project toolbar style missing')
+  assert(css.includes('.dside-project-issue'), 'project issue style missing')
+  assert(G.t('project.searchPlaceholder') !== 'project.searchPlaceholder', 'project search locale missing')
+  assert(G.t('project.issuesInvalid', { n: 2 }).includes('2'), 'project issue count placeholder missing')
+})
+check('session rename uses the DSH session face', () => {
+  assert(bundle.includes('binding.session.rename'), 'session rename call missing')
+  const css = String(G.CSS ?? '')
+  assert(css.includes('.dside-project-session-actions'), 'session row action style missing')
+  assert(G.t('project.renameSession') !== 'project.renameSession', 'session rename locale missing')
+})
+check('archived sessions expose restore controls', () => {
+  assert(bundle.includes('archivedSessionsOf'), 'archived session lookup missing')
+  assert(bundle.includes('unarchiveSession'), 'session unarchive API missing')
+  const css = String(G.CSS ?? '')
+  assert(css.includes('.dside-archive-row'), 'archived session style missing')
+  assert(G.t('project.restoreSession') !== 'project.restoreSession', 'session restore locale missing')
+})
+check('modal focus setup is stable across input renders', () => {
+  assert(bundle.includes('const onCloseRef = useRef(props.onClose)'), 'modal close handler must be ref-stable')
+  assert(bundle.includes('data-autofocus'), 'modal autofocus marker missing')
+  assert(bundle.includes('const preferred = node.querySelector'), 'modal focus selector missing')
+})
 console.log(`\n${checks} checks passed, ${failures} failed`)
 if (failures > 0) process.exit(1)
