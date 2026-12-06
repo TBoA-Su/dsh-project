@@ -361,5 +361,13 @@ check('project pin and recent UI assets are present', () => {
   const css = String(G.CSS ?? '')
   assert(css.includes('.dside-project-picker-pin.is-pinned'), 'pinned project style missing')
 })
+check('project search and issue hints are wired', () => {
+  assert(Array.isArray(G.ICON_PATHS.search), 'search icon missing')
+  const css = String(G.CSS ?? '')
+  assert(css.includes('.dside-project-toolbar'), 'project toolbar style missing')
+  assert(css.includes('.dside-project-issue'), 'project issue style missing')
+  assert(G.t('project.searchPlaceholder') !== 'project.searchPlaceholder', 'project search locale missing')
+  assert(G.t('project.issuesInvalid', { n: 2 }).includes('2'), 'project issue count placeholder missing')
+})
 console.log(`\n${checks} checks passed, ${failures} failed`)
 if (failures > 0) process.exit(1)

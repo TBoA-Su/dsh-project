@@ -771,6 +771,15 @@ G.CSS = `
   background: transparent; color: var(--dside-text); font: inherit; text-align: left; cursor: pointer;
 }
 .dside-project-picker-menu-wrap { position: relative; flex: none; margin-right: 2px; }
+.dside-project-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; width: min(760px, 100%); margin: 0 auto 10px; }
+.dside-project-search { flex: 1 1 180px; min-width: 0; }
+.dside-project-filters { flex: none; display: inline-flex; gap: 2px; padding: 2px; border-radius: 10px; background: var(--dsw-alias-bg-module-platform, var(--dside-layer)); }
+.dside-project-filter { height: 28px; padding: 0 10px; border: 0; border-radius: 8px; background: transparent; color: var(--dsw-alias-label-secondary, var(--dside-text-dim)); font: inherit; font-size: 12px; cursor: pointer; }
+.dside-project-filter.is-active { background: var(--dsw-alias-bg-base, var(--dside-bg)); color: var(--dsw-alias-label-primary, var(--dside-text)); }
+.dside-project-issues { display: flex; flex-wrap: wrap; gap: 6px; width: min(760px, 100%); margin: 0 auto 10px; }
+.dside-project-issue { display: inline-flex; align-items: center; gap: 5px; padding: 5px 8px; border-radius: 7px; background: color-mix(in srgb, var(--dsw-alias-state-warn-primary, #d97706) 9%, transparent); color: var(--dsw-alias-label-secondary, var(--dside-text-dim)); font-size: 11.5px; }
+.dside-project-issue .dside-icon { flex: none; color: var(--dsw-alias-state-warn-primary, #d97706); }
+.dside-project-picker-warning { flex: none; display: inline-flex; color: var(--dsw-alias-state-warn-primary, #d97706); }
 .dside-project-picker-pin { flex: none; width: 28px; height: 28px; color: var(--dside-text-dim); }
 .dside-project-picker-pin.is-pinned { color: var(--dsw-alias-state-warn-primary, #d97706); }
 .dside-project-picker-pin.is-pinned .dside-icon { fill: currentColor; }

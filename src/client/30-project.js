@@ -54,6 +54,8 @@ function ProjectPanelBody(props) {
   const [sessionBinding, setSessionBinding] = useState(null)
   const [pinnedProjects, setPinnedProjects] = useState(() => readProjectPaths(PINNED_PROJECTS_KEY))
   const [recentProjects, setRecentProjects] = useState(() => readProjectPaths(RECENT_PROJECTS_KEY))
+  const [projectQuery, setProjectQuery] = useState('')
+  const [projectFilter, setProjectFilter] = useState('all')
   useEffect(() => {
     G.openProjectSession = null
   }, [])
@@ -572,6 +574,56 @@ function ProjectPanelBody(props) {
     })
   }, [projects, pinnedProjects, recentProjects])
 
+  const visibleProjects = useMemo(() => {
+    const query = projectQuery.trim().toLocaleLowerCase()
+    return orderedProjects.filter((project) => {
+      if (projectFilter === 'pinned' && !pinnedProjects.some((path) => projectSamePath(path, project.mainPath))) return false
+      if (query === '') return true
+      const haystack = [
+        project.name,
+        project.mainPath,
+        ...project.members.flatMap((member) => [member.title, member.path]),
+      ].join('\n').toLocaleLowerCase()
+      return haystack.includes(query)
+    })
+  }, [orderedProjects, projectFilter, projectQuery, pinnedProjects])
+
+  const invalidProjectCount = projects.filter((project) => project.members.some((member) => member.registered === false)).length
+  const emptyProjectCount = projects.filter((project) => project.members.length <= 1).length
+
+  const projectToolbar = h('div', { className: 'dside-project-toolbar' },
+    h(G.TextInput, {
+      value: projectQuery,
+      placeholder: t('project.searchPlaceholder'),
+      className: 'dside-project-search',
+      onChange: setProjectQuery,
+    }),
+    h('div', { className: 'dside-project-filters', role: 'group', 'aria-label': t('project.filterLabel') },
+      h('button', {
+        type: 'button',
+        className: G.classNames('dside-project-filter', projectFilter === 'all' && 'is-active'),
+        onClick: () => setProjectFilter('all'),
+      }, t('project.filterAll')),
+      h('button', {
+        type: 'button',
+        className: G.classNames('dside-project-filter', projectFilter === 'pinned' && 'is-active'),
+        onClick: () => setProjectFilter('pinned'),
+      }, t('project.filterPinned'))))
+
+  const projectIssues = invalidProjectCount === 0 && emptyProjectCount === 0
+    ? null
+    : h('div', { className: 'dside-project-issues' },
+      invalidProjectCount > 0
+        ? h('span', { className: 'dside-project-issue' },
+          h(G.Icon, { name: 'warning', size: 13 }),
+          h('span', null, t('project.issuesInvalid', { n: invalidProjectCount })))
+        : null,
+      emptyProjectCount > 0
+        ? h('span', { className: 'dside-project-issue' },
+          h(G.Icon, { name: 'folder', size: 13 }),
+          h('span', null, t('project.issuesEmpty', { n: emptyProjectCount })))
+        : null)
+
   const picker = h('div', { className: 'dside-project-picker' },
     projects.length === 0
       ? h(G.Empty, {
@@ -581,7 +633,15 @@ function ProjectPanelBody(props) {
         action: h(G.Btn, { variant: 'primary', icon: 'plus', title: t('project.create'), onClick: openCreate }, t('project.create')),
       })
       : h('div', { className: 'dside-project-picker-list' },
-        orderedProjects.map((project) => h('div', {
+        projectToolbar,
+        projectIssues,
+        visibleProjects.length === 0
+          ? h(G.Empty, {
+            icon: 'search',
+            title: t('project.noMatches'),
+            description: t('project.noMatchesHint'),
+          })
+          : visibleProjects.map((project) => h('div', {
           key: project.mainPath,
           className: G.classNames('dside-project-picker-row', menuProjectPath === project.mainPath && 'is-menu-open'),
         },
@@ -595,6 +655,9 @@ function ProjectPanelBody(props) {
         h('span', { className: 'dside-project-picker-text' },
           h('span', { className: 'dside-project-picker-name' }, project.name),
           h('span', { className: 'dside-project-picker-meta' }, project.mainPath)),
+        project.members.some((member) => member.registered === false)
+          ? h('span', { className: 'dside-project-picker-warning', title: t('project.invalidBadge') }, h(G.Icon, { name: 'warning', size: 13 }))
+          : null,
         h('span', { className: 'dside-project-picker-count' }, t('project.memberCount', { n: project.members.length })),
         h(G.Icon, { name: 'chevron-right', size: 14, className: 'dside-project-picker-chevron' })),
         (() => {
