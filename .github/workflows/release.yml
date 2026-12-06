@@ -1,0 +1,110 @@
+name: Release
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  release-please:
+    if: github.ref_type == 'branch'
+    runs-on: ubuntu-latest
+    outputs:
+      release_created: ${{ steps.release.outputs.release_created }}
+      tag_name: ${{ steps.release.outputs.tag_name }}
+    steps:
+      - name: Release Please
+        id: release
+        uses: googleapis/release-please-action@v4
+        with:
+          token: ${{ github.token }}
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+
+  package:
+    needs: release-please
+    if: |
+      always() && (
+        github.ref_type == 'tag' ||
+        needs.release-please.outputs.release_created == 'true'
+      )
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Resolve release tag
+        id: meta
+        run: |
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            echo "tag=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+          else
+            echo "tag=${{ needs.release-please.outputs.tag_name }}" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Verify tag matches package version
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          if [ "${{ steps.meta.outputs.tag }}" != "v${version}" ]; then
+            echo "tag ${{ steps.meta.outputs.tag }} does not match package version v${version}" >&2
+            exit 1
+          fi
+
+      - name: Build and test
+        run: npm run check
+
+      - name: Pack
+        run: npm pack
+
+      - name: Build release notes
+        id: notes
+        run: |
+          if node scripts/changelog-section.mjs "${{ steps.meta.outputs.tag }}" > release-notes.md; then
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          else
+            rm -f release-notes.md
+            echo "available=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Upload workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: dsh-project-${{ steps.meta.outputs.tag }}
+          path: ./*.tgz
+          if-no-files-found: error
+
+      - name: Publish release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.meta.outputs.tag }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            if [ -s release-notes.md ]; then
+              gh release edit "$TAG" --notes-file release-notes.md
+            fi
+            gh release upload "$TAG" ./*.tgz --clobber
+          elif [ -s release-notes.md ]; then
+            gh release create "$TAG" ./*.tgz \
+              --title "dsh-project ${TAG}" \
+              --notes-file release-notes.md \
+              --verify-tag
+          else
+            gh release create "$TAG" ./*.tgz \
+              --title "dsh-project ${TAG}" \
+              --generate-notes \
+              --verify-tag
+          fi
