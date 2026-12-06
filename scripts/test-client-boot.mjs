@@ -382,5 +382,10 @@ check('archived sessions expose restore controls', () => {
   assert(css.includes('.dside-archive-row'), 'archived session style missing')
   assert(G.t('project.restoreSession') !== 'project.restoreSession', 'session restore locale missing')
 })
+check('modal focus setup is stable across input renders', () => {
+  assert(bundle.includes('const onCloseRef = useRef(props.onClose)'), 'modal close handler must be ref-stable')
+  assert(bundle.includes('data-autofocus'), 'modal autofocus marker missing')
+  assert(bundle.includes('const preferred = node.querySelector'), 'modal focus selector missing')
+})
 console.log(`\n${checks} checks passed, ${failures} failed`)
 if (failures > 0) process.exit(1)

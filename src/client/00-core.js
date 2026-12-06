@@ -340,6 +340,7 @@ G.TextInput = function TextInput(props) {
     value: props.value ?? '',
     placeholder: props.placeholder,
     maxLength: props.maxLength,
+    'data-autofocus': props.autoFocus === true ? 'true' : undefined,
     spellCheck: false,
     disabled: props.disabled === true,
     onChange: (event) => props.onChange?.(event.target.value, event),
@@ -512,25 +513,31 @@ G.Field = function Field(props) {
 /** 面板内的模态层（绝对定位在项目面板内，不覆盖 DSH 其它区域）。 */
 G.Modal = function Modal(props) {
   const ref = useRef(null)
+  /* onClose 每次渲染都是新函数；放进依赖会让输入时反复执行挂载 effect 并抢走焦点。 */
+  const onCloseRef = useRef(props.onClose)
+  onCloseRef.current = props.onClose
   useEffect(() => {
     const onKey = (event) => {
       if (event.key === 'Escape') {
         event.stopPropagation()
-        props.onClose?.()
+        onCloseRef.current?.()
       }
     }
     const node = ref.current
     if (node === null) return () => {}
     node.addEventListener('keydown', onKey)
+    /* 只在挂载时聚焦一次；优先输入框，绝不再把焦点交给关闭按钮。 */
     const timer = window.setTimeout(() => {
-      const focusable = node.querySelector('[data-autofocus="true"], input, textarea, select, button')
+      const preferred = node.querySelector('[data-autofocus="true"]')
+      const input = node.querySelector('input:not([type="hidden"]), textarea, select')
+      const focusable = preferred !== null ? preferred : input
       if (focusable !== null) focusable.focus()
     }, 30)
     return () => {
       node.removeEventListener('keydown', onKey)
       window.clearTimeout(timer)
     }
-  }, [props.onClose])
+  }, [])
   return h('div', {
     ref,
     className: G.classNames('dside-modal-layer', props.className),
