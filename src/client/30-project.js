@@ -33,7 +33,7 @@ function ProjectPanelBody(props) {
   const t = G.t
   const rightbar = props !== null && props !== undefined && props.rightbar === true
   const sessionOpen = rightbar ? 'navigate' : settings.sessionOpen === 'embed' ? 'embed' : 'navigate'
-  const { loading, projects, hostWorkspaces, errors, refresh } = G.useProjectsData()
+  const { loading, projects, hostWorkspaces, errors, refresh, externalUpdate, applyExternalUpdate } = G.useProjectsData()
   const { sessionsService, workspacesService, sessions, workspaces, findWorkspace, sessionsOf, archivedSessionsOf } = G.useProjectWorkspaceLookup(hostWorkspaces)
 
   const initialSession = typeof G.openProjectSession === 'string' ? G.openProjectSession : null
@@ -699,6 +699,18 @@ function ProjectPanelBody(props) {
           h('span', null, t('project.issuesEmpty', { n: emptyProjectCount })))
         : null)
 
+  const syncBanner = externalUpdate
+    ? h('div', { className: 'dside-project-sync-banner' },
+      h(G.Icon, { name: 'refresh', size: 14 }),
+      h('span', { className: 'dside-project-sync-text' }, t('project.externalUpdateHint')),
+      h(G.Btn, {
+        variant: 'outline',
+        size: 'sm',
+        icon: 'refresh',
+        onClick: () => void applyExternalUpdate(),
+      }, t('project.reload')))
+    : null
+
   const picker = h('div', { className: 'dside-project-picker' },
     projects.length === 0
       ? h(G.Empty, {
@@ -1039,6 +1051,7 @@ function ProjectPanelBody(props) {
 
   return h('div', { className: G.classNames('dside-root dside-project-root', rightbar && 'is-rightbar'), 'data-dsh-project-panel': '' },
     header,
+    syncBanner,
     loading && projects.length === 0
       ? h('div', { className: 'dside-project-loading' }, h(G.Spinner, { size: 16 }), h('span', null, t('project.loading')))
       : (selectedProject === null ? picker : detail),

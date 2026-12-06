@@ -387,5 +387,11 @@ check('modal focus setup is stable across input renders', () => {
   assert(bundle.includes('data-autofocus'), 'modal autofocus marker missing')
   assert(bundle.includes('const preferred = node.querySelector'), 'modal focus selector missing')
 })
+check('project data detects external changes', () => {
+  assert(bundle.includes('checkExternalChange'), 'external change check missing')
+  assert(bundle.includes('visibilitychange'), 'visibility refresh listener missing')
+  assert(String(G.CSS ?? '').includes('.dside-project-sync-banner'), 'external change banner style missing')
+  assert(G.t('project.externalUpdateHint') !== 'project.externalUpdateHint', 'external change locale missing')
+})
 console.log(`\n${checks} checks passed, ${failures} failed`)
 if (failures > 0) process.exit(1)

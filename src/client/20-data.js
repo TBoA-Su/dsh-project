@@ -77,27 +77,93 @@ G.useProjectsData = function useProjectsData() {
   const [projects, setProjects] = useState([])
   const [hostWorkspaces, setHostWorkspaces] = useState([])
   const [errors, setErrors] = useState([])
+  const [externalUpdate, setExternalUpdate] = useState(false)
+  const dataRef = useRef({ projects: [], workspaces: [], errors: [] })
+  const pendingRef = useRef(null)
+  const checkingRef = useRef(false)
+
+  const applyResult = useCallback((result) => {
+    const next = {
+      projects: Array.isArray(result?.projects) ? result.projects : [],
+      workspaces: Array.isArray(result?.workspaces) ? result.workspaces : [],
+      errors: Array.isArray(result?.errors) ? result.errors : [],
+    }
+    G.hostPlatform = typeof result?.platform === 'string' ? result.platform : ''
+    dataRef.current = next
+    pendingRef.current = null
+    setProjects(next.projects)
+    setHostWorkspaces(next.workspaces)
+    setErrors(next.errors)
+    setExternalUpdate(false)
+  }, [])
 
   const refresh = useCallback(async () => {
     setLoading(true)
     try {
       const result = await G.api('project.list', {})
-      G.hostPlatform = typeof result?.platform === 'string' ? result.platform : ''
-      setProjects(Array.isArray(result?.projects) ? result.projects : [])
-      setHostWorkspaces(Array.isArray(result?.workspaces) ? result.workspaces : [])
-      setErrors(Array.isArray(result?.errors) ? result.errors : [])
+      applyResult(result)
     } catch (error) {
       G.toast(G.errorMessage(error))
     } finally {
       setLoading(false)
     }
+  }, [applyResult])
+
+  /* 后台检查只标记变化，不打断当前编辑。 */
+  const checkExternalChange = useCallback(async () => {
+    if (checkingRef.current) return
+    checkingRef.current = true
+    try {
+      const result = await G.api('project.list', {})
+      const current = dataRef.current
+      const changed = JSON.stringify({
+        projects: Array.isArray(result?.projects) ? result.projects : [],
+        workspaces: Array.isArray(result?.workspaces) ? result.workspaces : [],
+        errors: Array.isArray(result?.errors) ? result.errors : [],
+      }) !== JSON.stringify(current)
+      if (changed) {
+        pendingRef.current = result
+        setExternalUpdate(true)
+      }
+    } catch {
+      /* 后台检查失败保持静默，下一次焦点/轮询再试 */
+    } finally {
+      checkingRef.current = false
+    }
   }, [])
+
+  const applyExternalUpdate = useCallback(async () => {
+    if (pendingRef.current !== null) {
+      applyResult(pendingRef.current)
+      return
+    }
+    await refresh()
+  }, [applyResult, refresh])
 
   useEffect(() => {
     void refresh()
   }, [refresh])
 
-  return { loading, projects, hostWorkspaces, errors, refresh }
+  /* 窗口重新获得焦点、回到前台时检查；后台标签页不轮询。 */
+  useEffect(() => {
+    const check = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
+      void checkExternalChange()
+    }
+    const onVisibility = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible') check()
+    }
+    const timer = window.setInterval(check, 20000)
+    window.addEventListener('focus', check)
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => {
+      window.clearInterval(timer)
+      window.removeEventListener('focus', check)
+      document.removeEventListener('visibilitychange', onVisibility)
+    }
+  }, [checkExternalChange])
+
+  return { loading, projects, hostWorkspaces, errors, refresh, externalUpdate, applyExternalUpdate }
 }
 
 /**

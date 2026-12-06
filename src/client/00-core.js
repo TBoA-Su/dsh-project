@@ -763,6 +763,15 @@ G.CSS = `
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .dside-project-header-actions { display: flex; align-items: center; gap: 4px; flex: none; }
+.dside-project-sync-banner {
+  flex: none; display: flex; align-items: center; gap: 8px;
+  margin: 8px 12px 0; padding: 8px 10px; border-radius: 8px;
+  background: color-mix(in srgb, var(--dsw-alias-state-warn-primary, #b7791f) 9%, transparent);
+  color: var(--dsw-alias-label-secondary, var(--dside-text-dim)); font-size: 12px; line-height: 18px;
+}
+.dside-project-sync-banner .dside-icon { flex: none; color: var(--dsw-alias-state-warn-primary, #b7791f); }
+.dside-project-sync-text { flex: 1 1 auto; min-width: 0; }
+.dside-project-sync-banner .dside-btn { flex: none; }
 
 .dside-project-picker { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; overflow: auto; padding: 14px 18px 24px; }
 .dside-project-picker > .dside-empty { flex: 1 1 auto; }

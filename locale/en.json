@@ -34,6 +34,8 @@
   "project.delete": "Delete project",
   "project.deleteHint": "By default only .dsh-project.json is removed; workspaces, sessions and files stay untouched.",
   "project.refresh": "Refresh",
+  "project.externalUpdateHint": "Project files may have changed externally; reload to sync the list.",
+  "project.reload": "Reload",
   "project.loading": "Loading projects…",
   "project.empty": "No projects yet",
   "project.emptyHint": "Group several DSH workspaces into one project: the main workspace holds project-level conversations, other workspaces stay independent, and the project file lives in the main workspace.",
