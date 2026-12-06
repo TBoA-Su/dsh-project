@@ -2,6 +2,14 @@
 
 本项目的主要变更记录。发布流程由 release-please 维护，Release notes 从本文件对应版本段落提取。
 
+## [0.0.2](https://github.com/TBoA-Su/dsh-project/compare/v0.0.1...v0.0.2) (2026-12-06)
+
+
+### Features
+
+* **icon:** 添加项目文件夹图标 ([27be2dd](https://github.com/TBoA-Su/dsh-project/commit/27be2dd3d2cd3ab520c4708e768bfa630c13fe76))
+* **project:** 添加 dsh-project 插件 ([c7270dc](https://github.com/TBoA-Su/dsh-project/commit/c7270dc8447461828097ea1a2e2d68d42b134ef1))
+
 ## [0.0.1] - 2026-12-06
 
 ### Added
