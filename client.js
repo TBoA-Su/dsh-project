@@ -25,7 +25,7 @@ window.__ModuleLoader__.load({
 'use strict'
 
 const G = {}
-G.BUILD = "0.0.2" // x-release-please-version
+G.BUILD = "0.0.3" // x-release-please-version
 G.NS = 'dsh-project'
 G.PANEL_KEY = 'dsh-project'
 G.STORAGE_PREFIX = 'dsh-project:'
