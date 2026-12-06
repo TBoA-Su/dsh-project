@@ -648,17 +648,22 @@ G.CSS = `
 .dside-input::placeholder { color: color-mix(in srgb, var(--dside-text-dim) 78%, transparent); }
 .dside-select { position: relative; display: inline-flex; flex-direction: column; width: 100%; min-width: 0; }
 .dside-select-trigger {
-  display: flex; align-items: center; gap: 8px; width: 100%; height: 32px; padding: 0 10px;
-  border-radius: 8px; border: 1px solid var(--dsw-alias-border-l2, var(--dside-border-strong));
-  background: var(--dside-bg); color: var(--dside-text); font: inherit; font-size: 13px;
+  display: flex; align-items: center; gap: 12px; width: 100%; height: 36px; padding: 0 14px;
+  border: none; border-radius: var(--dsw-radius-md, 10px);
+  background: var(--dsw-alias-bg-module-platform, var(--dsw-alias-bg-layer-1, var(--dside-layer)));
+  color: var(--dsw-alias-label-primary, var(--dside-text));
+  font: inherit; font-size: 14px; line-height: 22px;
   text-align: left; cursor: pointer; outline: none;
-  transition: border-color .13s ease, background .13s ease, box-shadow .13s ease;
+  transition: background .13s ease, box-shadow .13s ease;
 }
-.dside-select-trigger:hover { background: color-mix(in srgb, var(--dside-text) 3%, var(--dside-bg)); }
-.dside-select-trigger:focus-visible, .dside-select-trigger.is-open { border-color: var(--dside-accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--dside-accent) 16%, transparent); }
-.dside-select-trigger:disabled { opacity: .5; cursor: default; }
+@media (hover: hover) {
+  .dside-select-trigger:hover:not(:disabled) { background: var(--dsw-alias-interactive-bg-hover, color-mix(in srgb, var(--dside-text) 6%, var(--dsw-alias-bg-module-platform, var(--dside-layer)))); }
+}
+.dside-select-trigger:focus-visible { box-shadow: 0 0 0 2px var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary, var(--dside-accent))); }
+.dside-select-trigger.is-open { background: var(--dsw-alias-interactive-bg-hover, color-mix(in srgb, var(--dside-text) 6%, var(--dsw-alias-bg-module-platform, var(--dside-layer)))); }
+.dside-select-trigger:disabled { color: var(--dsw-alias-label-dimmed, var(--dside-text-dim)); cursor: default; }
 .dside-select-value { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.dside-select-caret { flex: none; color: var(--dside-text-dim); transition: transform .12s ease; }
+.dside-select-caret { flex: none; color: var(--dsw-alias-label-secondary, var(--dside-text-dim)); transition: transform .12s ease; }
 .dside-select-caret.is-open { transform: rotate(180deg); }
 .dside-select-menu {
   position: fixed; z-index: 80; display: flex; flex-direction: column; gap: 1px;
@@ -721,7 +726,7 @@ G.CSS = `
 .dside-set-row-hint { margin-top: 4px; color: var(--dsw-alias-label-secondary, var(--dside-text-dim)); font-size: 12px; line-height: 18px; max-width: 400px; }
 .dside-set-row-control { flex: none; display: flex; align-items: center; gap: 8px; }
 .dside-select-sm { width: 220px; }
-.dside-select-sm .dside-select-trigger { height: 32px; }
+.dside-select-sm .dside-select-trigger { height: 36px; }
 @container (max-width: 420px) {
   .dside-set-row { flex-direction: column; align-items: stretch; gap: 10px; }
   .dside-set-row-control { justify-content: flex-start; }

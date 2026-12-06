@@ -349,5 +349,12 @@ check('path comparison handles Windows and POSIX hosts', () => {
   assert(G.projectSamePath('/Users/Me/App', '/Users/me/app'), 'macOS default case-insensitive')
   G.hostPlatform = ''
 })
+check('settings select trigger uses native control chrome', () => {
+  const css = String(G.CSS ?? '')
+  assert(/\.dside-select-trigger\s*\{[^}]*background:\s*var\(--dsw-alias-bg-module-platform/.test(css), 'select trigger must use native module background')
+  assert(/\.dside-select-trigger\s*\{[^}]*border:\s*none/.test(css), 'select trigger must not draw a custom border')
+  assert(/\.dside-select-trigger\s*\{[^}]*height:\s*36px/.test(css), 'select trigger must match native 36px height')
+  assert(/\.dside-select-trigger\s*\{[^}]*font-size:\s*14px/.test(css), 'select trigger must match native type size')
+})
 console.log(`\n${checks} checks passed, ${failures} failed`)
 if (failures > 0) process.exit(1)
