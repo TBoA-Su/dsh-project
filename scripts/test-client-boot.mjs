@@ -369,5 +369,11 @@ check('project search and issue hints are wired', () => {
   assert(G.t('project.searchPlaceholder') !== 'project.searchPlaceholder', 'project search locale missing')
   assert(G.t('project.issuesInvalid', { n: 2 }).includes('2'), 'project issue count placeholder missing')
 })
+check('session rename uses the DSH session face', () => {
+  assert(bundle.includes('binding.session.rename'), 'session rename call missing')
+  const css = String(G.CSS ?? '')
+  assert(css.includes('.dside-project-session-actions'), 'session row action style missing')
+  assert(G.t('project.renameSession') !== 'project.renameSession', 'session rename locale missing')
+})
 console.log(`\n${checks} checks passed, ${failures} failed`)
 if (failures > 0) process.exit(1)

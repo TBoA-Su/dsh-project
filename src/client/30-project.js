@@ -66,6 +66,8 @@ function ProjectPanelBody(props) {
   const [deleteTarget, setDeleteTarget] = useState(null)
   const [deleteWorkspaces, setDeleteWorkspaces] = useState(false)
   const [archiveTarget, setArchiveTarget] = useState(null)
+  const [renameTarget, setRenameTarget] = useState(null)
+  const [renameDraft, setRenameDraft] = useState('')
 
   /* 记录一次面板挂载（诊断用途，不阻塞渲染）。 */
   useEffect(() => {
@@ -491,6 +493,36 @@ function ProjectPanelBody(props) {
     await archiveSession(target, { stopActivity: true })
   }, [archiveTarget, archiveSession])
 
+  const openRenameSession = useCallback((session) => {
+    if (session === null || session === undefined) return
+    setRenameTarget(session)
+    setRenameDraft(session.displayTitle ?? '')
+    setModal({ type: 'renameSession' })
+  }, [])
+
+  const confirmRenameSession = useCallback(async () => {
+    const target = renameTarget
+    const title = renameDraft.trim()
+    if (target === null || title === '') return
+    await runBusy(async () => {
+      if (sessionsService === undefined || sessionsService === null || typeof sessionsService.using !== 'function') {
+        throw new Error(t('project.sessionUnavailable'))
+      }
+      const result = await sessionsService.using(
+        target.id,
+        { source: 'dsh-project' },
+        (reference) => reference.binding.session.rename(title),
+      )
+      if (result === null || typeof result !== 'object' || result.ok !== true) {
+        throw new Error(result?.error?.message ?? t('project.renameSessionFailed'))
+      }
+      setModal(null)
+      setRenameTarget(null)
+      await refresh()
+      G.toast(t('project.sessionRenamed'))
+    })
+  }, [renameTarget, renameDraft, runBusy, sessionsService, t, refresh])
+
   const sessionRow = (session) => {
     const active = sessionOpen === 'embed' && session.id === selectedSessionId
     return h('div', { key: session.id, className: G.classNames('dside-project-session-row', active && 'is-active') },
@@ -504,16 +536,27 @@ function ProjectPanelBody(props) {
       h('span', { className: 'dside-project-session-name' }, session.displayTitle ?? t('project.sessionUntitled')),
       session.running === true ? h(G.Spinner, { size: 10 }) : null,
       h('span', { className: 'dside-project-session-time' }, projectTime(session.updatedAt))),
-      h(G.IconBtn, {
-        icon: 'archive',
-        size: 14,
-        title: t('project.archiveSession'),
-        className: 'dside-project-session-archive',
-        onClick: (event) => {
-          event.stopPropagation()
-          void archiveSession(session)
-        },
-      }))
+      h('div', { className: 'dside-project-session-actions' },
+        h(G.IconBtn, {
+          icon: 'edit',
+          size: 14,
+          title: t('project.renameSession'),
+          className: 'dside-project-session-action',
+          onClick: (event) => {
+            event.stopPropagation()
+            openRenameSession(session)
+          },
+        }),
+        h(G.IconBtn, {
+          icon: 'archive',
+          size: 14,
+          title: t('project.archiveSession'),
+          className: 'dside-project-session-action',
+          onClick: (event) => {
+            event.stopPropagation()
+            void archiveSession(session)
+          },
+        })))
   }
 
   const workspaceBlock = (member, isMain) => {
@@ -861,6 +904,26 @@ function ProjectPanelBody(props) {
           maxLength: 120,
           value: draft.name,
           onChange: (value) => setDraft((current) => ({ ...current, name: value })),
+        })))
+    }
+    if (modal.type === 'renameSession') {
+      return h(G.Modal, {
+        title: t('project.renameSession'),
+        onClose: () => {
+          setModal(null)
+          setRenameTarget(null)
+        },
+        footer: [
+          h(G.Btn, { key: 'cancel', variant: 'ghost', onClick: () => { setModal(null); setRenameTarget(null) } }, t('common.cancel')),
+          h(G.Btn, { key: 'confirm', variant: 'primary', disabled: busy || renameDraft.trim() === '', onClick: () => void confirmRenameSession() }, t('common.save')),
+        ],
+      },
+      h(G.Field, { label: t('project.sessionName') },
+        h(G.TextInput, {
+          autoFocus: true,
+          maxLength: 120,
+          value: renameDraft,
+          onChange: setRenameDraft,
         })))
     }
     if (modal.type === 'archive') {

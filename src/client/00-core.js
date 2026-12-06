@@ -857,12 +857,13 @@ G.CSS = `
 .dside-project-session-icon { color: var(--dside-text-dim); flex: none; }
 .dside-project-session-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dside-project-session-time { flex: none; font-size: 10.5px; color: var(--dside-text-dim); }
-.dside-project-session-archive {
-  flex: none; width: 24px; height: 24px; margin-right: 2px;
-  color: var(--dside-text-dim); opacity: 0; transition: opacity .12s ease;
+.dside-project-session-actions {
+  flex: none; display: flex; align-items: center; gap: 1px; margin-right: 2px;
+  opacity: 0; transition: opacity .12s ease;
 }
-.dside-project-session-row:hover .dside-project-session-archive,
-.dside-project-session-row:focus-within .dside-project-session-archive { opacity: 1; }
+.dside-project-session-row:hover .dside-project-session-actions,
+.dside-project-session-row:focus-within .dside-project-session-actions { opacity: 1; }
+.dside-project-session-action { width: 24px; height: 24px; color: var(--dside-text-dim); }
 .dside-project-session-row:hover .dside-project-session-time { display: none; }
 .dside-project-empty { padding: 3px 8px 6px 24px; font-size: 11.5px; color: var(--dside-text-dim); }
 .dside-project-warning {
