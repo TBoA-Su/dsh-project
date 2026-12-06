@@ -2,6 +2,22 @@
 
 本项目的主要变更记录。发布流程由 release-please 维护，Release notes 从本文件对应版本段落提取。
 
+## [0.0.2](https://github.com/TBoA-Su/dsh-project/compare/v0.0.1...v0.0.2) (2026-12-06)
+
+
+### Features
+
+* **project:** 添加项目搜索与状态提示 ([c815c0c](https://github.com/TBoA-Su/dsh-project/commit/c815c0c701334010e06a54bbcb8934639ddbe8d2))
+* **project:** 添加项目置顶与最近打开 ([bdefc44](https://github.com/TBoA-Su/dsh-project/commit/bdefc4472a440043181be3ea9f8a16d17f9dd47e))
+* **session:** 添加会话重命名 ([02b71bd](https://github.com/TBoA-Su/dsh-project/commit/02b71bd16579517a41bf3ab3713d1429b13d8b4f))
+* **session:** 添加归档会话列表与恢复 ([3c8f7bf](https://github.com/TBoA-Su/dsh-project/commit/3c8f7bf1f94fb44738e27af630fb6299aa547eb0))
+
+
+### Bug Fixes
+
+* **settings:** 对齐原生下拉框的未展开样式 ([6c4fda3](https://github.com/TBoA-Su/dsh-project/commit/6c4fda3baa287cb6f741fcd7c27a7940906428fc))
+* **ui:** 修复弹窗输入时焦点跳到关闭按钮 ([9f25c6f](https://github.com/TBoA-Su/dsh-project/commit/9f25c6fb7e29e99b1ae337c310a0438c437d1681))
+
 ## [0.0.1] - 2026-12-06
 
 ### Added
