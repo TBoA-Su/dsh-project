@@ -2,6 +2,14 @@
 
 本项目的主要变更记录。发布流程由 release-please 维护，Release notes 从本文件对应版本段落提取。
 
+## [0.0.3](https://github.com/TBoA-Su/dsh-project/compare/v0.0.2...v0.0.3) (2026-12-06)
+
+
+### Features
+
+* **sync:** 同步多窗口项目变更 ([a9f1165](https://github.com/TBoA-Su/dsh-project/commit/a9f11655701e90fcb6fc470b45f6b98c9a0f7ec8))
+* **sync:** 检测项目文件外部变更 ([d62e6ca](https://github.com/TBoA-Su/dsh-project/commit/d62e6cadbb25e96a48fbd96917ca0b87d9e44477))
+
 ## [0.0.2](https://github.com/TBoA-Su/dsh-project/compare/v0.0.1...v0.0.2) (2026-12-06)
 
 
