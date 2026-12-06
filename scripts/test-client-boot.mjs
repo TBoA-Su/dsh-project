@@ -409,5 +409,12 @@ check('main sessions can request member write access', () => {
   assert(bundle.includes('projectWriteAccess'), 'write access setting missing')
   assert(G.t('settings.projectWriteAccess') !== 'settings.projectWriteAccess', 'write access locale missing')
 })
+check('project transfer UI is wired', () => {
+  assert(bundle.includes("project.export"), 'export API usage missing')
+  assert(bundle.includes("project.import"), 'import API usage missing')
+  assert(String(G.CSS ?? '').includes('.dside-import-input'), 'import textarea style missing')
+  assert(G.t('project.export') !== 'project.export', 'export locale missing')
+  assert(G.t('project.importAction') !== 'project.importAction', 'import locale missing')
+})
 console.log(`\n${checks} checks passed, ${failures} failed`)
 if (failures > 0) process.exit(1)

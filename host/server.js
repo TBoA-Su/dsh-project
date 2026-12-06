@@ -14,6 +14,8 @@ import {
   ensureWorkspace,
   moveProject,
   readProjectContext,
+  exportProject,
+  importProject,
 } from './project.js'
 import { diagAppend, diagnosticsPath } from './diagnostics.js'
 import { refreshProjectCache, setWritableRootsEnabled, isWritableRootsEnabled } from './context.js'
@@ -37,6 +39,8 @@ const ROUTES = {
   'project.delete': (ctx, body) => mutate(ctx, () => deleteProject(ctx, body)),
   'project.move': (ctx, body) => mutate(ctx, () => moveProject(ctx, body)),
   'project.context': (ctx, body) => readProjectContext(ctx, body),
+  'project.export': (ctx, body) => exportProject(ctx, body),
+  'project.import': (ctx, body) => mutate(ctx, () => importProject(ctx, body)),
   'workspace.list': (ctx) => ({ workspaces: listWorkspaces(ctx) }),
   'workspace.ensure': (ctx, body) => ensureWorkspace(ctx, body),
   'context.settings': () => ({ writableRoots: isWritableRootsEnabled() }),

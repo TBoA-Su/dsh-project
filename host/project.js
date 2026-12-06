@@ -22,6 +22,7 @@ import { basename, dirname, join, isAbsolute } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { ApiError } from './util.js'
 import { syncProjectContext, clearProjectContext, renderProjectMarkdown } from './context.js'
+import { buildExportPayload, parseExportPayload, resolveImportedMembers, assertImportSize } from './transfer.js'
 
 const PROJECT_FILE = '.dsh-project.json'
 const PROJECT_VERSION = 1
@@ -129,7 +130,7 @@ function workspaceRef(workspace) {
 }
 
 /** 规范化比较路径：Windows 大小写不敏感；POSIX 保留大小写和反斜杠。 */
-function samePath(a, b) {
+export function samePath(a, b) {
   if (typeof a !== 'string' || typeof b !== 'string') return false
   const clean = (value) => {
     if (WINDOWS) {
@@ -295,6 +296,57 @@ async function syncContext(project, body = {}) {
     // 上下文文件是辅助产物；失败时保留项目数据，由客户端提示用户。
     throw new ApiError('project-context-failed', error instanceof Error ? error.message : String(error), 500)
   }
+}
+
+/** 导出项目（只返回数据，不写文件）。 */
+export async function exportProject(ctx, body = {}) {
+  const workspaces = listWorkspaces(ctx)
+  const mainWorkspace = requireWorkspace(workspaces, body.mainPath, 'mainPath')
+  const existing = await readProjectFile(mainWorkspace.path)
+  if (existing === undefined) throw new ApiError('project-unknown', 'Project file does not exist', 404)
+  const project = normalizeProject(existing, mainWorkspace, workspaces)
+  const payload = buildExportPayload(project)
+  assertImportSize(Buffer.byteLength(JSON.stringify(payload)))
+  return payload
+}
+
+/** 导入项目：在目标主工作区创建项目文件，成员必须能解析到本机工作区。 */
+export async function importProject(ctx, body = {}) {
+  return serializeMutation(async () => {
+    const parsed = parseExportPayload(body?.payload)
+    const workspaces = listWorkspaces(ctx)
+    const remap = body !== null && typeof body.remap === 'object' && body.remap !== null ? body.remap : {}
+    const { members, missing } = resolveImportedMembers(parsed.members, workspaces, remap)
+    if (missing.length > 0) {
+      throw new ApiError('import-unresolved', `Some members are not registered workspaces: ${missing.map((entry) => entry.path).join(', ')}`, 409)
+    }
+    const targetPath = typeof body.mainPath === 'string' && body.mainPath !== '' ? body.mainPath : parsed.mainWorkspacePath
+    const mainWorkspace = requireWorkspace(workspaces, targetPath, 'mainPath')
+    /* 显式指定的新主工作区可能不在原成员里：把它加入成员，而不是拒绝导入。 */
+    const importMembers = members.some((workspace) => samePath(workspace.path, mainWorkspace.path))
+      ? members
+      : [mainWorkspace, ...members]
+    assertMemberLimit(importMembers)
+    const existing = await readProjectFile(mainWorkspace.path)
+    if (existing !== undefined && body.overwrite !== true) {
+      throw new ApiError('project-exists', 'Target workspace already has a project file', 409)
+    }
+    const now = new Date().toISOString()
+    const payload = {
+      version: PROJECT_VERSION,
+      revision: 1,
+      name: projectName(parsed.name, basename(mainWorkspace.path)),
+      mainWorkspaceId: mainWorkspace.workspaceId,
+      mainWorkspacePath: mainWorkspace.path,
+      members: importMembers.map(workspaceRef),
+      createdAt: now,
+      updatedAt: now,
+    }
+    await writeProjectFile(mainWorkspace.path, payload)
+    const project = normalizeProject(payload, mainWorkspace, listWorkspaces(ctx))
+    await syncContext(project, body)
+    return project
+  })
 }
 
 /** 读取一个项目的上下文视图（只读，不写文件）。 */

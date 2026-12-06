@@ -17,6 +17,8 @@ import {
   moveProject,
   saveProject,
   readProjectContext,
+  exportProject,
+  importProject,
 } from '../host/project.js'
 import {
   applySessionContext,
@@ -453,6 +455,70 @@ test('does not grant roots to non-project sessions', async () => {
     handlers['session/created']({ header: { cwd: other } })
     assert.equal(grants.length, 0, 'unrelated workspace must get no grant')
     setWritableRootsEnabled(false)
+  })
+})
+
+test('exports and re-imports a project', async () => {
+  await withDirs(['main', 'member', 'target'], async ([main, member, target]) => {
+    const ctx = createContext([main, member, target])
+    await createProject(ctx, { mainPath: main, name: 'Demo' })
+    await saveProject(ctx, { mainPath: main, revision: 1, name: 'Demo', members: [main, member] })
+
+    const payload = await exportProject(ctx, { mainPath: main })
+    assert.equal(payload.format, 'dsh-project')
+    assert.equal(payload.formatVersion, 1)
+    assert.equal(payload.project.name, 'Demo')
+    assert.equal(payload.project.members.length, 2)
+
+    const imported = await importProject(ctx, { payload, mainPath: target, overwrite: true })
+    assert.equal(imported.name, 'Demo')
+    assert.equal(imported.members.length, 3, 'new main workspace is added to the imported project')
+    assert.ok(imported.members.some((member) => member.path === target))
+    assert.equal(JSON.parse(await readFile(join(target, '.dsh-project.json'), 'utf8')).version, 1)
+  })
+})
+
+test('rejects imports whose members are not registered', async () => {
+  await withDirs(['main'], async ([main]) => {
+    const ctx = createContext([main])
+    const payload = {
+      format: 'dsh-project',
+      formatVersion: 1,
+      project: {
+        name: 'Elsewhere',
+        mainWorkspacePath: '/missing/main',
+        members: [{ workspaceId: 'ws-x', path: '/missing/main' }],
+      },
+    }
+    await assert.rejects(
+      importProject(ctx, { payload }),
+      (error) => error.code === 'import-unresolved',
+    )
+  })
+})
+
+test('rejects invalid export payloads', async () => {
+  await withDirs(['main'], async ([main]) => {
+    const ctx = createContext([main])
+    for (const payload of [null, {}, { format: 'dsh-project' }, { format: 'dsh-project', formatVersion: 99, project: {} }]) {
+      await assert.rejects(
+        importProject(ctx, { payload }),
+        (error) => error.code === 'import-invalid',
+      )
+    }
+  })
+})
+
+test('does not overwrite an existing project without consent', async () => {
+  await withDirs(['main', 'target'], async ([main, target]) => {
+    const ctx = createContext([main, target])
+    await createProject(ctx, { mainPath: main, name: 'Source' })
+    const payload = await exportProject(ctx, { mainPath: main })
+    await createProject(ctx, { mainPath: target, name: 'Existing' })
+    await assert.rejects(
+      importProject(ctx, { payload, mainPath: target }),
+      (error) => error.code === 'project-exists',
+    )
   })
 })
 

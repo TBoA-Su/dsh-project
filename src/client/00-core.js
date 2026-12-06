@@ -912,6 +912,16 @@ G.CSS = `
 .dside-project-conv-loading { flex-direction: row; gap: 8px; font-size: 12.5px; }
 .dside-project-conv-fallback p { margin: 0; }
 .dside-project-loading { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; gap: 8px; color: var(--dside-text-dim); }
+.dside-import-input {
+  width: 100%; min-height: 180px; max-height: 40vh; padding: 10px 12px;
+  border: 1px solid var(--dsw-alias-border-l2, var(--dside-border-strong));
+  border-radius: 10px; background: var(--dsw-alias-bg-module-platform, var(--dside-layer));
+  color: var(--dsw-alias-label-primary, var(--dside-text));
+  font-family: var(--dsw-font-mono, ui-monospace, monospace); font-size: 12px; line-height: 1.55;
+  resize: vertical; outline: none;
+}
+.dside-import-input:focus { border-color: var(--dsw-alias-state-business-primary, var(--dside-accent)); }
+.dside-import-error { margin: 8px 0 0; color: var(--dsw-alias-state-error-primary, var(--dside-danger)); font-size: 12px; }
 .dside-context-view { display: flex; flex-direction: column; gap: 10px; }
 .dside-context-paths { display: flex; flex-direction: column; gap: 4px; }
 .dside-context-path { display: flex; align-items: baseline; gap: 8px; font-size: 11.5px; color: var(--dside-text-dim); }
