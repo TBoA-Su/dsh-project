@@ -34,6 +34,8 @@
   "project.delete": "删除项目",
   "project.deleteHint": "默认只删除项目文件 .dsh-project.json，不会删除工作区、会话或磁盘文件。",
   "project.refresh": "刷新",
+  "project.externalUpdateHint": "项目文件可能有外部修改，重新加载以同步列表。",
+  "project.reload": "重新加载",
   "project.loading": "正在加载项目…",
   "project.empty": "还没有项目",
   "project.emptyHint": "把多个 DSH 工作区放进同一个项目：主工作区存放项目级对话，其他工作区各自独立；项目文件放在主工作区里。",

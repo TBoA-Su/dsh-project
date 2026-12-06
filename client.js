@@ -7,8 +7,8 @@ window.__ModuleLoader__.load({
     const {
       useState, useEffect, useRef, useMemo, useCallback, useLayoutEffect, useContext, useReducer, createContext, Fragment,
     } = React
-    const LOCALE_DICTS = {"en":{"common.cancel":"Cancel","common.create":"Create","common.close":"Close","common.save":"Save","common.reload":"Reload","error.badRequest":"Invalid request","error.unauthorized":"Your session expired; refresh the page","error.workspaceUnknown":"That path is not a registered DSH workspace","error.notFound":"File or directory not found","error.projectConflict":"The project was changed elsewhere and has been reloaded; try again","error.projectLimit":"Project name or member count exceeds the limit","error.projectInvalid":"Project file is invalid or too large","error.tooLarge":"File is too large","error.unknown":"Unknown error: {message}","project.title":"Projects","project.new":"New project","project.create":"Create project","project.name":"Project name","project.namePlaceholder":"e.g. Drone ground station","project.mainWorkspace":"Main workspace","project.selectWorkspace":"Select workspace","project.selectWorkspaceRequired":"Select a workspace first","project.addWorkspace":"Add workspace","project.addWorkspaceHint":"Choose a registered workspace, or a directory (registered automatically if missing).","project.removeWorkspace":"Remove from project","project.setMain":"Set as main workspace","project.cannotRemoveMain":"The main workspace cannot be removed. Set another workspace as main first.","project.rename":"Rename project","project.delete":"Delete project","project.deleteHint":"By default only .dsh-project.json is removed; workspaces, sessions and files stay untouched.","project.refresh":"Refresh","project.loading":"Loading projects…","project.empty":"No projects yet","project.emptyHint":"Group several DSH workspaces into one project: the main workspace holds project-level conversations, other workspaces stay independent, and the project file lives in the main workspace.","project.main":"Main","project.unregistered":"This directory is not registered as a DSH workspace","project.workspaceMissing":"The matching DSH workspace was not found","project.errors":"Some project files could not be read","project.noSessions":"No sessions yet","project.newSession":"New session","project.sessionUntitled":"New session","project.justNow":"just now","project.minutesAgo":"{n} min ago","project.hoursAgo":"{n} h ago","common.add":"Add","project.crashed":"The project panel failed to render","project.chooseDirectory":"Choose folder…","project.pickerUnavailable":"Directory picker is unavailable; enter a path manually","settings.title":"Projects","settings.language":"Language","settings.languageHint":"Applies to this plugin only; \"Auto\" follows DSH's language.","settings.langAuto":"Auto","settings.langZh":"中文","settings.langEn":"English","settings.rememberProject":"Reopen the last project","settings.rememberProjectHint":"Reopen DSH on the project you used last. Within a run, the open project is always kept.","project.back":"Back to projects","project.memberCount":"{n} workspaces","project.newMainSession":"New main session","project.sessionUnavailable":"Session service is unavailable","project.renameSession":"Rename session","project.sessionName":"Session name","project.sessionRenamed":"Session renamed","project.renameSessionFailed":"Could not rename the session","project.more":"More actions","project.pin":"Pin project","project.unpin":"Unpin project","project.searchPlaceholder":"Search projects…","project.filterLabel":"Project filter","project.filterAll":"All","project.filterPinned":"Pinned","project.noMatches":"No matching projects","project.noMatchesHint":"Try another keyword or filter.","project.issuesInvalid":"{n} projects contain unregistered workspaces","project.issuesEmpty":"{n} projects only have a main workspace","project.invalidBadge":"Contains unregistered workspaces","project.archiveSession":"Archive session","project.archivedSessions":"Archived sessions","project.noArchived":"No archived sessions","project.noArchivedHint":"Archived sessions appear here and can be restored to their workspace.","project.restoreSession":"Restore session","project.sessionRestored":"Session restored","project.unarchiveUnavailable":"Restoring sessions is unavailable","project.archived":"Session archived","project.archiveUnavailable":"Archiving is unavailable","project.archiveConfirmTitle":"Archive a running session?","project.archiveConfirmDesc":"\"{title}\" is running. Archiving will stop the current task first.","project.archiveAction":"Archive","project.deleteWorkspaces":"Also delete the project workspaces from DSH","project.deleteWorkspacesHint":"Calls DSH workspace deletion for each member. Directories and sessions follow DSH behavior; this plugin never deletes files or sessions itself.","project.workspaceDeleteUnavailable":"This DSH build does not support workspace deletion; workspaces were kept","settings.projectSidebar":"Project entry placement","settings.projectSidebarHint":"The right sidebar always shows project navigation. Enable the extra option to also show the 「Projects」 entry on the left for the full project panel.","settings.projectSidebarRight":"Right sidebar only (default)","settings.projectSidebarBoth":"Right sidebar + left project panel","project.nativeHint":"Clicking a session opens it in the native DSH conversation.","project.rightbarGuide":"Project page: create/manage projects and member workspaces; click a session to open it natively.","settings.sessionOpen":"When clicking a session","settings.sessionOpenHint":"Open the conversation inside the project panel, or jump to the native DSH conversation (trajectory, context and other plugins only appear natively).","settings.sessionOpenNavigate":"Jump to native conversation","settings.sessionOpenEmbed":"Open directly (embedded in project panel)","project.noSessionTitle":"Select a session","project.noSessionHint":"Choose a session in the workspace list, or create one.","project.preparing":"Preparing session…","project.conversationUnavailable":"Embedded conversation is unavailable","project.conversationUnavailableHint":"You can open the session natively instead.","project.openInChat":"Open in conversation","project.fromWorkspace":"Choose a registered workspace","project.fromDirectory":"Choose a directory","project.directory":"Directory path","project.directoryHint":"A missing directory will be registered as a DSH workspace automatically.","project.directoryRequired":"Choose a directory","project.noWorkspaceOptions":"No registered workspace is available; choose a directory instead.","settings.rightbarView":"Right sidebar view","settings.rightbarViewHint":"Show the full project page (manage in place) or a compact project tree in the right sidebar.","settings.rightbarViewPage":"Full project page (default)","settings.rightbarViewTree":"Project tree","project.rightbarEmpty":"No projects yet","project.rightbarEmptyHint":"Create or import a project in the project panel.","project.manage":"Manage projects","project.rightbarCrash":"Right sidebar project pane failed to render"},"zh":{"common.cancel":"取消","common.create":"创建","common.close":"关闭","common.save":"保存","common.reload":"重新加载","error.badRequest":"请求参数有误","error.unauthorized":"登录状态已失效，请刷新页面","error.workspaceUnknown":"该路径不是 DSH 已注册的工作区","error.notFound":"文件或目录不存在","error.projectConflict":"项目已被其他窗口修改，已重新加载，请重试","error.projectLimit":"项目名称或成员数量超出限制","error.projectInvalid":"项目文件格式无效或内容过大","error.tooLarge":"文件过大","error.unknown":"未知错误：{message}","project.title":"项目","project.new":"新建项目","project.create":"创建项目","project.name":"项目名称","project.namePlaceholder":"例如：无人机地面站","project.mainWorkspace":"主工作区","project.selectWorkspace":"选择工作区","project.selectWorkspaceRequired":"请先选择一个工作区","project.addWorkspace":"添加工作区","project.addWorkspaceHint":"选择已注册工作区，或选择一个目录（不存在会自动注册）。","project.removeWorkspace":"从项目移除","project.setMain":"设为主工作区","project.cannotRemoveMain":"主工作区不能从项目移除，请先把其他工作区设为主工作区。","project.rename":"重命名项目","project.delete":"删除项目","project.deleteHint":"默认只删除项目文件 .dsh-project.json，不会删除工作区、会话或磁盘文件。","project.refresh":"刷新","project.loading":"正在加载项目…","project.empty":"还没有项目","project.emptyHint":"把多个 DSH 工作区放进同一个项目：主工作区存放项目级对话，其他工作区各自独立；项目文件放在主工作区里。","project.main":"主工作区","project.unregistered":"这个目录还没有注册为 DSH 工作区","project.workspaceMissing":"找不到对应的 DSH 工作区","project.errors":"有项目文件无法读取","project.noSessions":"还没有会话","project.newSession":"新建会话","project.sessionUntitled":"新会话","project.justNow":"刚刚","project.minutesAgo":"{n} 分钟前","project.hoursAgo":"{n} 小时前","common.add":"添加","project.crashed":"项目面板渲染失败","project.chooseDirectory":"选择目录…","project.pickerUnavailable":"目录选择器不可用，请手动输入路径","settings.title":"项目","settings.language":"界面语言","settings.languageHint":"只影响本插件的文案；「自动」跟随 DSH 的语言设置。","settings.langAuto":"自动","settings.langZh":"中文","settings.langEn":"English","settings.rememberProject":"重新打开 DSH 时回到上次项目","settings.rememberProjectHint":"重新打开 DSH 后自动回到上次打开的项目；本次运行内始终会保留当前项目。","project.back":"返回项目列表","project.memberCount":"{n} 个工作区","project.newMainSession":"新建主会话","project.sessionUnavailable":"会话服务不可用","project.renameSession":"重命名会话","project.sessionName":"会话名称","project.sessionRenamed":"会话已重命名","project.renameSessionFailed":"重命名会话失败","project.more":"更多操作","project.pin":"置顶项目","project.unpin":"取消置顶","project.searchPlaceholder":"搜索项目…","project.filterLabel":"项目筛选","project.filterAll":"全部","project.filterPinned":"置顶","project.noMatches":"没有匹配的项目","project.noMatchesHint":"换个关键词，或切换筛选条件。","project.issuesInvalid":"{n} 个项目包含未注册工作区","project.issuesEmpty":"{n} 个项目只有主工作区","project.invalidBadge":"包含未注册工作区","project.archiveSession":"归档会话","project.archivedSessions":"已归档会话","project.noArchived":"没有已归档会话","project.noArchivedHint":"归档的会话会显示在这里，可以恢复到工作区。","project.restoreSession":"恢复会话","project.sessionRestored":"会话已恢复","project.unarchiveUnavailable":"恢复功能不可用","project.archived":"已归档会话","project.archiveUnavailable":"归档功能不可用","project.archiveConfirmTitle":"归档正在运行的会话？","project.archiveConfirmDesc":"「{title}」正在运行。归档会先停止当前任务。","project.archiveAction":"归档","project.deleteWorkspaces":"同时从 DSH 删除项目内的工作区","project.deleteWorkspacesHint":"会逐个调用 DSH 的工作区删除；目录与会话按 DSH 原生规则处理，本插件不直接删除任何文件或会话。","project.workspaceDeleteUnavailable":"当前 DSH 不支持工作区删除，工作区已保留","settings.projectSidebar":"项目入口位置","settings.projectSidebarHint":"右侧栏始终显示项目导航；开启后左侧还会显示「项目」入口，方便打开完整项目面板。","settings.projectSidebarRight":"仅右侧栏（默认）","settings.projectSidebarBoth":"右侧栏 + 左侧项目面板","project.nativeHint":"点击会话将在 DSH 原生会话中打开。","project.rightbarGuide":"项目页：新建/管理项目和成员工作区，点会话在原生会话中打开。","settings.sessionOpen":"点击会话时","settings.sessionOpenHint":"选择在项目面板内直接打开对话，或跳转到 DSH 原生会话（轨迹、上下文等插件只在原生会话中显示）。","settings.sessionOpenNavigate":"跳转到原生会话","settings.sessionOpenEmbed":"直接打开会话（项目内嵌）","project.noSessionTitle":"选择一个会话","project.noSessionHint":"在左侧工作区里选择会话；没有会话时可以直接新建。","project.preparing":"正在准备会话…","project.conversationUnavailable":"内嵌对话不可用","project.conversationUnavailableHint":"可以直接在原生会话中打开。","project.openInChat":"在会话中打开","project.fromWorkspace":"从已注册工作区选择","project.fromDirectory":"选择目录新建工作区","project.directory":"目录路径","project.directoryHint":"目录不存在时会自动注册为 DSH 工作区。","project.directoryRequired":"请选择目录","project.noWorkspaceOptions":"没有可选的已注册工作区，请选择目录。","settings.rightbarView":"右侧栏显示","settings.rightbarViewHint":"右侧栏可以显示完整项目页（可直接管理），或更紧凑的项目树。","settings.rightbarViewPage":"完整项目页（默认）","settings.rightbarViewTree":"项目树","project.rightbarEmpty":"还没有项目","project.rightbarEmptyHint":"到项目面板新建或导入项目。","project.manage":"管理项目","project.rightbarCrash":"右侧栏项目面板渲染失败"}}
-    const LOCALE_DEFAULT = {"common.cancel":"取消","common.create":"创建","common.close":"关闭","common.save":"保存","common.reload":"重新加载","error.badRequest":"请求参数有误","error.unauthorized":"登录状态已失效，请刷新页面","error.workspaceUnknown":"该路径不是 DSH 已注册的工作区","error.notFound":"文件或目录不存在","error.projectConflict":"项目已被其他窗口修改，已重新加载，请重试","error.projectLimit":"项目名称或成员数量超出限制","error.projectInvalid":"项目文件格式无效或内容过大","error.tooLarge":"文件过大","error.unknown":"未知错误：{message}","project.title":"项目","project.new":"新建项目","project.create":"创建项目","project.name":"项目名称","project.namePlaceholder":"例如：无人机地面站","project.mainWorkspace":"主工作区","project.selectWorkspace":"选择工作区","project.selectWorkspaceRequired":"请先选择一个工作区","project.addWorkspace":"添加工作区","project.addWorkspaceHint":"选择已注册工作区，或选择一个目录（不存在会自动注册）。","project.removeWorkspace":"从项目移除","project.setMain":"设为主工作区","project.cannotRemoveMain":"主工作区不能从项目移除，请先把其他工作区设为主工作区。","project.rename":"重命名项目","project.delete":"删除项目","project.deleteHint":"默认只删除项目文件 .dsh-project.json，不会删除工作区、会话或磁盘文件。","project.refresh":"刷新","project.loading":"正在加载项目…","project.empty":"还没有项目","project.emptyHint":"把多个 DSH 工作区放进同一个项目：主工作区存放项目级对话，其他工作区各自独立；项目文件放在主工作区里。","project.main":"主工作区","project.unregistered":"这个目录还没有注册为 DSH 工作区","project.workspaceMissing":"找不到对应的 DSH 工作区","project.errors":"有项目文件无法读取","project.noSessions":"还没有会话","project.newSession":"新建会话","project.sessionUntitled":"新会话","project.justNow":"刚刚","project.minutesAgo":"{n} 分钟前","project.hoursAgo":"{n} 小时前","common.add":"添加","project.crashed":"项目面板渲染失败","project.chooseDirectory":"选择目录…","project.pickerUnavailable":"目录选择器不可用，请手动输入路径","settings.title":"项目","settings.language":"界面语言","settings.languageHint":"只影响本插件的文案；「自动」跟随 DSH 的语言设置。","settings.langAuto":"自动","settings.langZh":"中文","settings.langEn":"English","settings.rememberProject":"重新打开 DSH 时回到上次项目","settings.rememberProjectHint":"重新打开 DSH 后自动回到上次打开的项目；本次运行内始终会保留当前项目。","project.back":"返回项目列表","project.memberCount":"{n} 个工作区","project.newMainSession":"新建主会话","project.sessionUnavailable":"会话服务不可用","project.renameSession":"重命名会话","project.sessionName":"会话名称","project.sessionRenamed":"会话已重命名","project.renameSessionFailed":"重命名会话失败","project.more":"更多操作","project.pin":"置顶项目","project.unpin":"取消置顶","project.searchPlaceholder":"搜索项目…","project.filterLabel":"项目筛选","project.filterAll":"全部","project.filterPinned":"置顶","project.noMatches":"没有匹配的项目","project.noMatchesHint":"换个关键词，或切换筛选条件。","project.issuesInvalid":"{n} 个项目包含未注册工作区","project.issuesEmpty":"{n} 个项目只有主工作区","project.invalidBadge":"包含未注册工作区","project.archiveSession":"归档会话","project.archivedSessions":"已归档会话","project.noArchived":"没有已归档会话","project.noArchivedHint":"归档的会话会显示在这里，可以恢复到工作区。","project.restoreSession":"恢复会话","project.sessionRestored":"会话已恢复","project.unarchiveUnavailable":"恢复功能不可用","project.archived":"已归档会话","project.archiveUnavailable":"归档功能不可用","project.archiveConfirmTitle":"归档正在运行的会话？","project.archiveConfirmDesc":"「{title}」正在运行。归档会先停止当前任务。","project.archiveAction":"归档","project.deleteWorkspaces":"同时从 DSH 删除项目内的工作区","project.deleteWorkspacesHint":"会逐个调用 DSH 的工作区删除；目录与会话按 DSH 原生规则处理，本插件不直接删除任何文件或会话。","project.workspaceDeleteUnavailable":"当前 DSH 不支持工作区删除，工作区已保留","settings.projectSidebar":"项目入口位置","settings.projectSidebarHint":"右侧栏始终显示项目导航；开启后左侧还会显示「项目」入口，方便打开完整项目面板。","settings.projectSidebarRight":"仅右侧栏（默认）","settings.projectSidebarBoth":"右侧栏 + 左侧项目面板","project.nativeHint":"点击会话将在 DSH 原生会话中打开。","project.rightbarGuide":"项目页：新建/管理项目和成员工作区，点会话在原生会话中打开。","settings.sessionOpen":"点击会话时","settings.sessionOpenHint":"选择在项目面板内直接打开对话，或跳转到 DSH 原生会话（轨迹、上下文等插件只在原生会话中显示）。","settings.sessionOpenNavigate":"跳转到原生会话","settings.sessionOpenEmbed":"直接打开会话（项目内嵌）","project.noSessionTitle":"选择一个会话","project.noSessionHint":"在左侧工作区里选择会话；没有会话时可以直接新建。","project.preparing":"正在准备会话…","project.conversationUnavailable":"内嵌对话不可用","project.conversationUnavailableHint":"可以直接在原生会话中打开。","project.openInChat":"在会话中打开","project.fromWorkspace":"从已注册工作区选择","project.fromDirectory":"选择目录新建工作区","project.directory":"目录路径","project.directoryHint":"目录不存在时会自动注册为 DSH 工作区。","project.directoryRequired":"请选择目录","project.noWorkspaceOptions":"没有可选的已注册工作区，请选择目录。","settings.rightbarView":"右侧栏显示","settings.rightbarViewHint":"右侧栏可以显示完整项目页（可直接管理），或更紧凑的项目树。","settings.rightbarViewPage":"完整项目页（默认）","settings.rightbarViewTree":"项目树","project.rightbarEmpty":"还没有项目","project.rightbarEmptyHint":"到项目面板新建或导入项目。","project.manage":"管理项目","project.rightbarCrash":"右侧栏项目面板渲染失败"}
+    const LOCALE_DICTS = {"en":{"common.cancel":"Cancel","common.create":"Create","common.close":"Close","common.save":"Save","common.reload":"Reload","error.badRequest":"Invalid request","error.unauthorized":"Your session expired; refresh the page","error.workspaceUnknown":"That path is not a registered DSH workspace","error.notFound":"File or directory not found","error.projectConflict":"The project was changed elsewhere and has been reloaded; try again","error.projectLimit":"Project name or member count exceeds the limit","error.projectInvalid":"Project file is invalid or too large","error.tooLarge":"File is too large","error.unknown":"Unknown error: {message}","project.title":"Projects","project.new":"New project","project.create":"Create project","project.name":"Project name","project.namePlaceholder":"e.g. Drone ground station","project.mainWorkspace":"Main workspace","project.selectWorkspace":"Select workspace","project.selectWorkspaceRequired":"Select a workspace first","project.addWorkspace":"Add workspace","project.addWorkspaceHint":"Choose a registered workspace, or a directory (registered automatically if missing).","project.removeWorkspace":"Remove from project","project.setMain":"Set as main workspace","project.cannotRemoveMain":"The main workspace cannot be removed. Set another workspace as main first.","project.rename":"Rename project","project.delete":"Delete project","project.deleteHint":"By default only .dsh-project.json is removed; workspaces, sessions and files stay untouched.","project.refresh":"Refresh","project.externalUpdateHint":"Project files may have changed externally; reload to sync the list.","project.reload":"Reload","project.loading":"Loading projects…","project.empty":"No projects yet","project.emptyHint":"Group several DSH workspaces into one project: the main workspace holds project-level conversations, other workspaces stay independent, and the project file lives in the main workspace.","project.main":"Main","project.unregistered":"This directory is not registered as a DSH workspace","project.workspaceMissing":"The matching DSH workspace was not found","project.errors":"Some project files could not be read","project.noSessions":"No sessions yet","project.newSession":"New session","project.sessionUntitled":"New session","project.justNow":"just now","project.minutesAgo":"{n} min ago","project.hoursAgo":"{n} h ago","common.add":"Add","project.crashed":"The project panel failed to render","project.chooseDirectory":"Choose folder…","project.pickerUnavailable":"Directory picker is unavailable; enter a path manually","settings.title":"Projects","settings.language":"Language","settings.languageHint":"Applies to this plugin only; \"Auto\" follows DSH's language.","settings.langAuto":"Auto","settings.langZh":"中文","settings.langEn":"English","settings.rememberProject":"Reopen the last project","settings.rememberProjectHint":"Reopen DSH on the project you used last. Within a run, the open project is always kept.","project.back":"Back to projects","project.memberCount":"{n} workspaces","project.newMainSession":"New main session","project.sessionUnavailable":"Session service is unavailable","project.renameSession":"Rename session","project.sessionName":"Session name","project.sessionRenamed":"Session renamed","project.renameSessionFailed":"Could not rename the session","project.more":"More actions","project.pin":"Pin project","project.unpin":"Unpin project","project.searchPlaceholder":"Search projects…","project.filterLabel":"Project filter","project.filterAll":"All","project.filterPinned":"Pinned","project.noMatches":"No matching projects","project.noMatchesHint":"Try another keyword or filter.","project.issuesInvalid":"{n} projects contain unregistered workspaces","project.issuesEmpty":"{n} projects only have a main workspace","project.invalidBadge":"Contains unregistered workspaces","project.archiveSession":"Archive session","project.archivedSessions":"Archived sessions","project.noArchived":"No archived sessions","project.noArchivedHint":"Archived sessions appear here and can be restored to their workspace.","project.restoreSession":"Restore session","project.sessionRestored":"Session restored","project.unarchiveUnavailable":"Restoring sessions is unavailable","project.archived":"Session archived","project.archiveUnavailable":"Archiving is unavailable","project.archiveConfirmTitle":"Archive a running session?","project.archiveConfirmDesc":"\"{title}\" is running. Archiving will stop the current task first.","project.archiveAction":"Archive","project.deleteWorkspaces":"Also delete the project workspaces from DSH","project.deleteWorkspacesHint":"Calls DSH workspace deletion for each member. Directories and sessions follow DSH behavior; this plugin never deletes files or sessions itself.","project.workspaceDeleteUnavailable":"This DSH build does not support workspace deletion; workspaces were kept","settings.projectSidebar":"Project entry placement","settings.projectSidebarHint":"The right sidebar always shows project navigation. Enable the extra option to also show the 「Projects」 entry on the left for the full project panel.","settings.projectSidebarRight":"Right sidebar only (default)","settings.projectSidebarBoth":"Right sidebar + left project panel","project.nativeHint":"Clicking a session opens it in the native DSH conversation.","project.rightbarGuide":"Project page: create/manage projects and member workspaces; click a session to open it natively.","settings.sessionOpen":"When clicking a session","settings.sessionOpenHint":"Open the conversation inside the project panel, or jump to the native DSH conversation (trajectory, context and other plugins only appear natively).","settings.sessionOpenNavigate":"Jump to native conversation","settings.sessionOpenEmbed":"Open directly (embedded in project panel)","project.noSessionTitle":"Select a session","project.noSessionHint":"Choose a session in the workspace list, or create one.","project.preparing":"Preparing session…","project.conversationUnavailable":"Embedded conversation is unavailable","project.conversationUnavailableHint":"You can open the session natively instead.","project.openInChat":"Open in conversation","project.fromWorkspace":"Choose a registered workspace","project.fromDirectory":"Choose a directory","project.directory":"Directory path","project.directoryHint":"A missing directory will be registered as a DSH workspace automatically.","project.directoryRequired":"Choose a directory","project.noWorkspaceOptions":"No registered workspace is available; choose a directory instead.","settings.rightbarView":"Right sidebar view","settings.rightbarViewHint":"Show the full project page (manage in place) or a compact project tree in the right sidebar.","settings.rightbarViewPage":"Full project page (default)","settings.rightbarViewTree":"Project tree","project.rightbarEmpty":"No projects yet","project.rightbarEmptyHint":"Create or import a project in the project panel.","project.manage":"Manage projects","project.rightbarCrash":"Right sidebar project pane failed to render"},"zh":{"common.cancel":"取消","common.create":"创建","common.close":"关闭","common.save":"保存","common.reload":"重新加载","error.badRequest":"请求参数有误","error.unauthorized":"登录状态已失效，请刷新页面","error.workspaceUnknown":"该路径不是 DSH 已注册的工作区","error.notFound":"文件或目录不存在","error.projectConflict":"项目已被其他窗口修改，已重新加载，请重试","error.projectLimit":"项目名称或成员数量超出限制","error.projectInvalid":"项目文件格式无效或内容过大","error.tooLarge":"文件过大","error.unknown":"未知错误：{message}","project.title":"项目","project.new":"新建项目","project.create":"创建项目","project.name":"项目名称","project.namePlaceholder":"例如：无人机地面站","project.mainWorkspace":"主工作区","project.selectWorkspace":"选择工作区","project.selectWorkspaceRequired":"请先选择一个工作区","project.addWorkspace":"添加工作区","project.addWorkspaceHint":"选择已注册工作区，或选择一个目录（不存在会自动注册）。","project.removeWorkspace":"从项目移除","project.setMain":"设为主工作区","project.cannotRemoveMain":"主工作区不能从项目移除，请先把其他工作区设为主工作区。","project.rename":"重命名项目","project.delete":"删除项目","project.deleteHint":"默认只删除项目文件 .dsh-project.json，不会删除工作区、会话或磁盘文件。","project.refresh":"刷新","project.externalUpdateHint":"项目文件可能有外部修改，重新加载以同步列表。","project.reload":"重新加载","project.loading":"正在加载项目…","project.empty":"还没有项目","project.emptyHint":"把多个 DSH 工作区放进同一个项目：主工作区存放项目级对话，其他工作区各自独立；项目文件放在主工作区里。","project.main":"主工作区","project.unregistered":"这个目录还没有注册为 DSH 工作区","project.workspaceMissing":"找不到对应的 DSH 工作区","project.errors":"有项目文件无法读取","project.noSessions":"还没有会话","project.newSession":"新建会话","project.sessionUntitled":"新会话","project.justNow":"刚刚","project.minutesAgo":"{n} 分钟前","project.hoursAgo":"{n} 小时前","common.add":"添加","project.crashed":"项目面板渲染失败","project.chooseDirectory":"选择目录…","project.pickerUnavailable":"目录选择器不可用，请手动输入路径","settings.title":"项目","settings.language":"界面语言","settings.languageHint":"只影响本插件的文案；「自动」跟随 DSH 的语言设置。","settings.langAuto":"自动","settings.langZh":"中文","settings.langEn":"English","settings.rememberProject":"重新打开 DSH 时回到上次项目","settings.rememberProjectHint":"重新打开 DSH 后自动回到上次打开的项目；本次运行内始终会保留当前项目。","project.back":"返回项目列表","project.memberCount":"{n} 个工作区","project.newMainSession":"新建主会话","project.sessionUnavailable":"会话服务不可用","project.renameSession":"重命名会话","project.sessionName":"会话名称","project.sessionRenamed":"会话已重命名","project.renameSessionFailed":"重命名会话失败","project.more":"更多操作","project.pin":"置顶项目","project.unpin":"取消置顶","project.searchPlaceholder":"搜索项目…","project.filterLabel":"项目筛选","project.filterAll":"全部","project.filterPinned":"置顶","project.noMatches":"没有匹配的项目","project.noMatchesHint":"换个关键词，或切换筛选条件。","project.issuesInvalid":"{n} 个项目包含未注册工作区","project.issuesEmpty":"{n} 个项目只有主工作区","project.invalidBadge":"包含未注册工作区","project.archiveSession":"归档会话","project.archivedSessions":"已归档会话","project.noArchived":"没有已归档会话","project.noArchivedHint":"归档的会话会显示在这里，可以恢复到工作区。","project.restoreSession":"恢复会话","project.sessionRestored":"会话已恢复","project.unarchiveUnavailable":"恢复功能不可用","project.archived":"已归档会话","project.archiveUnavailable":"归档功能不可用","project.archiveConfirmTitle":"归档正在运行的会话？","project.archiveConfirmDesc":"「{title}」正在运行。归档会先停止当前任务。","project.archiveAction":"归档","project.deleteWorkspaces":"同时从 DSH 删除项目内的工作区","project.deleteWorkspacesHint":"会逐个调用 DSH 的工作区删除；目录与会话按 DSH 原生规则处理，本插件不直接删除任何文件或会话。","project.workspaceDeleteUnavailable":"当前 DSH 不支持工作区删除，工作区已保留","settings.projectSidebar":"项目入口位置","settings.projectSidebarHint":"右侧栏始终显示项目导航；开启后左侧还会显示「项目」入口，方便打开完整项目面板。","settings.projectSidebarRight":"仅右侧栏（默认）","settings.projectSidebarBoth":"右侧栏 + 左侧项目面板","project.nativeHint":"点击会话将在 DSH 原生会话中打开。","project.rightbarGuide":"项目页：新建/管理项目和成员工作区，点会话在原生会话中打开。","settings.sessionOpen":"点击会话时","settings.sessionOpenHint":"选择在项目面板内直接打开对话，或跳转到 DSH 原生会话（轨迹、上下文等插件只在原生会话中显示）。","settings.sessionOpenNavigate":"跳转到原生会话","settings.sessionOpenEmbed":"直接打开会话（项目内嵌）","project.noSessionTitle":"选择一个会话","project.noSessionHint":"在左侧工作区里选择会话；没有会话时可以直接新建。","project.preparing":"正在准备会话…","project.conversationUnavailable":"内嵌对话不可用","project.conversationUnavailableHint":"可以直接在原生会话中打开。","project.openInChat":"在会话中打开","project.fromWorkspace":"从已注册工作区选择","project.fromDirectory":"选择目录新建工作区","project.directory":"目录路径","project.directoryHint":"目录不存在时会自动注册为 DSH 工作区。","project.directoryRequired":"请选择目录","project.noWorkspaceOptions":"没有可选的已注册工作区，请选择目录。","settings.rightbarView":"右侧栏显示","settings.rightbarViewHint":"右侧栏可以显示完整项目页（可直接管理），或更紧凑的项目树。","settings.rightbarViewPage":"完整项目页（默认）","settings.rightbarViewTree":"项目树","project.rightbarEmpty":"还没有项目","project.rightbarEmptyHint":"到项目面板新建或导入项目。","project.manage":"管理项目","project.rightbarCrash":"右侧栏项目面板渲染失败"}}
+    const LOCALE_DEFAULT = {"common.cancel":"取消","common.create":"创建","common.close":"关闭","common.save":"保存","common.reload":"重新加载","error.badRequest":"请求参数有误","error.unauthorized":"登录状态已失效，请刷新页面","error.workspaceUnknown":"该路径不是 DSH 已注册的工作区","error.notFound":"文件或目录不存在","error.projectConflict":"项目已被其他窗口修改，已重新加载，请重试","error.projectLimit":"项目名称或成员数量超出限制","error.projectInvalid":"项目文件格式无效或内容过大","error.tooLarge":"文件过大","error.unknown":"未知错误：{message}","project.title":"项目","project.new":"新建项目","project.create":"创建项目","project.name":"项目名称","project.namePlaceholder":"例如：无人机地面站","project.mainWorkspace":"主工作区","project.selectWorkspace":"选择工作区","project.selectWorkspaceRequired":"请先选择一个工作区","project.addWorkspace":"添加工作区","project.addWorkspaceHint":"选择已注册工作区，或选择一个目录（不存在会自动注册）。","project.removeWorkspace":"从项目移除","project.setMain":"设为主工作区","project.cannotRemoveMain":"主工作区不能从项目移除，请先把其他工作区设为主工作区。","project.rename":"重命名项目","project.delete":"删除项目","project.deleteHint":"默认只删除项目文件 .dsh-project.json，不会删除工作区、会话或磁盘文件。","project.refresh":"刷新","project.externalUpdateHint":"项目文件可能有外部修改，重新加载以同步列表。","project.reload":"重新加载","project.loading":"正在加载项目…","project.empty":"还没有项目","project.emptyHint":"把多个 DSH 工作区放进同一个项目：主工作区存放项目级对话，其他工作区各自独立；项目文件放在主工作区里。","project.main":"主工作区","project.unregistered":"这个目录还没有注册为 DSH 工作区","project.workspaceMissing":"找不到对应的 DSH 工作区","project.errors":"有项目文件无法读取","project.noSessions":"还没有会话","project.newSession":"新建会话","project.sessionUntitled":"新会话","project.justNow":"刚刚","project.minutesAgo":"{n} 分钟前","project.hoursAgo":"{n} 小时前","common.add":"添加","project.crashed":"项目面板渲染失败","project.chooseDirectory":"选择目录…","project.pickerUnavailable":"目录选择器不可用，请手动输入路径","settings.title":"项目","settings.language":"界面语言","settings.languageHint":"只影响本插件的文案；「自动」跟随 DSH 的语言设置。","settings.langAuto":"自动","settings.langZh":"中文","settings.langEn":"English","settings.rememberProject":"重新打开 DSH 时回到上次项目","settings.rememberProjectHint":"重新打开 DSH 后自动回到上次打开的项目；本次运行内始终会保留当前项目。","project.back":"返回项目列表","project.memberCount":"{n} 个工作区","project.newMainSession":"新建主会话","project.sessionUnavailable":"会话服务不可用","project.renameSession":"重命名会话","project.sessionName":"会话名称","project.sessionRenamed":"会话已重命名","project.renameSessionFailed":"重命名会话失败","project.more":"更多操作","project.pin":"置顶项目","project.unpin":"取消置顶","project.searchPlaceholder":"搜索项目…","project.filterLabel":"项目筛选","project.filterAll":"全部","project.filterPinned":"置顶","project.noMatches":"没有匹配的项目","project.noMatchesHint":"换个关键词，或切换筛选条件。","project.issuesInvalid":"{n} 个项目包含未注册工作区","project.issuesEmpty":"{n} 个项目只有主工作区","project.invalidBadge":"包含未注册工作区","project.archiveSession":"归档会话","project.archivedSessions":"已归档会话","project.noArchived":"没有已归档会话","project.noArchivedHint":"归档的会话会显示在这里，可以恢复到工作区。","project.restoreSession":"恢复会话","project.sessionRestored":"会话已恢复","project.unarchiveUnavailable":"恢复功能不可用","project.archived":"已归档会话","project.archiveUnavailable":"归档功能不可用","project.archiveConfirmTitle":"归档正在运行的会话？","project.archiveConfirmDesc":"「{title}」正在运行。归档会先停止当前任务。","project.archiveAction":"归档","project.deleteWorkspaces":"同时从 DSH 删除项目内的工作区","project.deleteWorkspacesHint":"会逐个调用 DSH 的工作区删除；目录与会话按 DSH 原生规则处理，本插件不直接删除任何文件或会话。","project.workspaceDeleteUnavailable":"当前 DSH 不支持工作区删除，工作区已保留","settings.projectSidebar":"项目入口位置","settings.projectSidebarHint":"右侧栏始终显示项目导航；开启后左侧还会显示「项目」入口，方便打开完整项目面板。","settings.projectSidebarRight":"仅右侧栏（默认）","settings.projectSidebarBoth":"右侧栏 + 左侧项目面板","project.nativeHint":"点击会话将在 DSH 原生会话中打开。","project.rightbarGuide":"项目页：新建/管理项目和成员工作区，点会话在原生会话中打开。","settings.sessionOpen":"点击会话时","settings.sessionOpenHint":"选择在项目面板内直接打开对话，或跳转到 DSH 原生会话（轨迹、上下文等插件只在原生会话中显示）。","settings.sessionOpenNavigate":"跳转到原生会话","settings.sessionOpenEmbed":"直接打开会话（项目内嵌）","project.noSessionTitle":"选择一个会话","project.noSessionHint":"在左侧工作区里选择会话；没有会话时可以直接新建。","project.preparing":"正在准备会话…","project.conversationUnavailable":"内嵌对话不可用","project.conversationUnavailableHint":"可以直接在原生会话中打开。","project.openInChat":"在会话中打开","project.fromWorkspace":"从已注册工作区选择","project.fromDirectory":"选择目录新建工作区","project.directory":"目录路径","project.directoryHint":"目录不存在时会自动注册为 DSH 工作区。","project.directoryRequired":"请选择目录","project.noWorkspaceOptions":"没有可选的已注册工作区，请选择目录。","settings.rightbarView":"右侧栏显示","settings.rightbarViewHint":"右侧栏可以显示完整项目页（可直接管理），或更紧凑的项目树。","settings.rightbarViewPage":"完整项目页（默认）","settings.rightbarViewTree":"项目树","project.rightbarEmpty":"还没有项目","project.rightbarEmptyHint":"到项目面板新建或导入项目。","project.manage":"管理项目","project.rightbarCrash":"右侧栏项目面板渲染失败"}
 
 /* ─────────────────────────────── 00-core.js ─────────────────────────────── */
 /**
@@ -776,6 +776,15 @@ G.CSS = `
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .dside-project-header-actions { display: flex; align-items: center; gap: 4px; flex: none; }
+.dside-project-sync-banner {
+  flex: none; display: flex; align-items: center; gap: 8px;
+  margin: 8px 12px 0; padding: 8px 10px; border-radius: 8px;
+  background: color-mix(in srgb, var(--dsw-alias-state-warn-primary, #b7791f) 9%, transparent);
+  color: var(--dsw-alias-label-secondary, var(--dside-text-dim)); font-size: 12px; line-height: 18px;
+}
+.dside-project-sync-banner .dside-icon { flex: none; color: var(--dsw-alias-state-warn-primary, #b7791f); }
+.dside-project-sync-text { flex: 1 1 auto; min-width: 0; }
+.dside-project-sync-banner .dside-btn { flex: none; }
 
 .dside-project-picker { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; overflow: auto; padding: 14px 18px 24px; }
 .dside-project-picker > .dside-empty { flex: 1 1 auto; }
@@ -1189,33 +1198,167 @@ G.useProjectLive = function useProjectLive() {
   return { sessionsService, workspacesService, sessions, workspaces }
 }
 
+const PROJECT_SYNC_KEY = 'projectSyncAt'
+const PROJECT_SYNC_CHANNEL = 'dsh-project:projects'
+const PROJECT_SYNC_EVENT = 'dsh-project:data-changed'
+
+/** 通知同标签页实例、其它标签页和其它窗口重新读取项目列表。 */
+G.notifyProjectDataChanged = function notifyProjectDataChanged() {
+  try {
+    G.storage.set(PROJECT_SYNC_KEY, Date.now())
+  } catch {
+    /* ignore */
+  }
+  try {
+    window.dispatchEvent(new CustomEvent(PROJECT_SYNC_EVENT))
+  } catch {
+    /* ignore */
+  }
+  try {
+    if (typeof BroadcastChannel === 'function') {
+      const channel = new BroadcastChannel(PROJECT_SYNC_CHANNEL)
+      channel.postMessage('projects-changed')
+      window.setTimeout(() => {
+        try { channel.close() } catch { /* ignore */ }
+      }, 0)
+    }
+  } catch {
+    /* ignore */
+  }
+}
+
 /** 项目列表 Host 数据。 */
 G.useProjectsData = function useProjectsData() {
   const [loading, setLoading] = useState(true)
   const [projects, setProjects] = useState([])
   const [hostWorkspaces, setHostWorkspaces] = useState([])
   const [errors, setErrors] = useState([])
+  const [externalUpdate, setExternalUpdate] = useState(false)
+  const dataRef = useRef({ projects: [], workspaces: [], errors: [] })
+  const pendingRef = useRef(null)
+  const checkingRef = useRef(false)
+
+  const applyResult = useCallback((result) => {
+    const next = {
+      projects: Array.isArray(result?.projects) ? result.projects : [],
+      workspaces: Array.isArray(result?.workspaces) ? result.workspaces : [],
+      errors: Array.isArray(result?.errors) ? result.errors : [],
+    }
+    G.hostPlatform = typeof result?.platform === 'string' ? result.platform : ''
+    dataRef.current = next
+    pendingRef.current = null
+    setProjects(next.projects)
+    setHostWorkspaces(next.workspaces)
+    setErrors(next.errors)
+    setExternalUpdate(false)
+  }, [])
 
   const refresh = useCallback(async () => {
     setLoading(true)
     try {
       const result = await G.api('project.list', {})
-      G.hostPlatform = typeof result?.platform === 'string' ? result.platform : ''
-      setProjects(Array.isArray(result?.projects) ? result.projects : [])
-      setHostWorkspaces(Array.isArray(result?.workspaces) ? result.workspaces : [])
-      setErrors(Array.isArray(result?.errors) ? result.errors : [])
+      applyResult(result)
     } catch (error) {
       G.toast(G.errorMessage(error))
     } finally {
       setLoading(false)
     }
+  }, [applyResult])
+
+  /* 后台检查只标记变化，不打断当前编辑。 */
+  const checkExternalChange = useCallback(async () => {
+    if (checkingRef.current) return
+    checkingRef.current = true
+    try {
+      const result = await G.api('project.list', {})
+      const current = dataRef.current
+      const changed = JSON.stringify({
+        projects: Array.isArray(result?.projects) ? result.projects : [],
+        workspaces: Array.isArray(result?.workspaces) ? result.workspaces : [],
+        errors: Array.isArray(result?.errors) ? result.errors : [],
+      }) !== JSON.stringify(current)
+      if (changed) {
+        pendingRef.current = result
+        setExternalUpdate(true)
+      }
+    } catch {
+      /* 后台检查失败保持静默，下一次焦点/轮询再试 */
+    } finally {
+      checkingRef.current = false
+    }
   }, [])
+
+  const applyExternalUpdate = useCallback(async () => {
+    if (pendingRef.current !== null) {
+      applyResult(pendingRef.current)
+      return
+    }
+    await refresh()
+  }, [applyResult, refresh])
 
   useEffect(() => {
     void refresh()
   }, [refresh])
 
-  return { loading, projects, hostWorkspaces, errors, refresh }
+  /* 窗口重新获得焦点、回到前台时检查；后台标签页不轮询。 */
+  useEffect(() => {
+    const check = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
+      void checkExternalChange()
+    }
+    const onVisibility = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible') check()
+    }
+    const timer = window.setInterval(check, 20000)
+    window.addEventListener('focus', check)
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => {
+      window.clearInterval(timer)
+      window.removeEventListener('focus', check)
+      document.removeEventListener('visibilitychange', onVisibility)
+    }
+  }, [checkExternalChange])
+
+  useEffect(() => {
+    const sync = async () => {
+      try {
+        const result = await G.api('project.list', {})
+        const next = {
+          projects: Array.isArray(result?.projects) ? result.projects : [],
+          workspaces: Array.isArray(result?.workspaces) ? result.workspaces : [],
+          errors: Array.isArray(result?.errors) ? result.errors : [],
+        }
+        if (JSON.stringify(next) !== JSON.stringify(dataRef.current)) applyResult(result)
+      } catch {
+        /* 同步失败保持当前列表 */
+      }
+    }
+    let channel = null
+    let hasChannel = false
+    try {
+      if (typeof BroadcastChannel === 'function') {
+        channel = new BroadcastChannel(PROJECT_SYNC_CHANNEL)
+        hasChannel = true
+        channel.onmessage = () => { void sync() }
+      }
+    } catch {
+      channel = null
+    }
+    const onLocal = () => { void sync() }
+    const onStorage = (event) => {
+      if (hasChannel) return
+      if (event.key === G.STORAGE_PREFIX + PROJECT_SYNC_KEY) void sync()
+    }
+    window.addEventListener(PROJECT_SYNC_EVENT, onLocal)
+    window.addEventListener('storage', onStorage)
+    return () => {
+      if (channel !== null) channel.close()
+      window.removeEventListener(PROJECT_SYNC_EVENT, onLocal)
+      window.removeEventListener('storage', onStorage)
+    }
+  }, [applyResult])
+
+  return { loading, projects, hostWorkspaces, errors, refresh, externalUpdate, applyExternalUpdate }
 }
 
 /**
@@ -1312,7 +1455,7 @@ function ProjectPanelBody(props) {
   const t = G.t
   const rightbar = props !== null && props !== undefined && props.rightbar === true
   const sessionOpen = rightbar ? 'navigate' : settings.sessionOpen === 'embed' ? 'embed' : 'navigate'
-  const { loading, projects, hostWorkspaces, errors, refresh } = G.useProjectsData()
+  const { loading, projects, hostWorkspaces, errors, refresh, externalUpdate, applyExternalUpdate } = G.useProjectsData()
   const { sessionsService, workspacesService, sessions, workspaces, findWorkspace, sessionsOf, archivedSessionsOf } = G.useProjectWorkspaceLookup(hostWorkspaces)
 
   const initialSession = typeof G.openProjectSession === 'string' ? G.openProjectSession : null
@@ -1620,6 +1763,7 @@ function ProjectPanelBody(props) {
         const project = await G.api('project.create', { mainPath: path, name: draft.name })
         setModal(null)
         await refresh()
+        G.notifyProjectDataChanged()
         openProject(project?.mainPath ?? path)
       })
       return
@@ -1638,6 +1782,7 @@ function ProjectPanelBody(props) {
         })
         setModal(null)
         await refresh()
+        G.notifyProjectDataChanged()
       })
       return
     }
@@ -1657,6 +1802,7 @@ function ProjectPanelBody(props) {
         await G.api('project.save', { mainPath: selectedProject.mainPath, revision: selectedProject.revision, name: selectedProject.name, members })
         setModal(null)
         await refresh()
+        G.notifyProjectDataChanged()
       })
     }
   }, [modal, draft, selectedProject, refresh, runBusy, t, openProject])
@@ -1671,6 +1817,7 @@ function ProjectPanelBody(props) {
       const members = selectedProject.members.map((member) => member.path).filter((member) => !projectSamePath(member, path))
       await G.api('project.save', { mainPath: selectedProject.mainPath, revision: selectedProject.revision, name: selectedProject.name, members })
       await refresh()
+      G.notifyProjectDataChanged()
     })
   }, [selectedProject, refresh, runBusy, t])
 
@@ -1680,6 +1827,7 @@ function ProjectPanelBody(props) {
       const project = await G.api('project.move', { mainPath: selectedProject.mainPath, revision: selectedProject.revision, newMainPath: path })
       openProject(project !== null && project !== undefined && typeof project.mainPath === 'string' ? project.mainPath : path)
       await refresh()
+      G.notifyProjectDataChanged()
     })
   }, [selectedProject, refresh, runBusy, openProject])
 
@@ -1723,6 +1871,7 @@ function ProjectPanelBody(props) {
       if (projectSamePath(openProjectPath, deleteTarget.mainPath)) backToProjects()
       setDeleteTarget(null)
       await refresh()
+      G.notifyProjectDataChanged()
     })
   }, [deleteTarget, deleteWorkspaces, workspacesService, findWorkspace, openProjectPath, backToProjects, refresh, runBusy, t])
 
@@ -1977,6 +2126,18 @@ function ProjectPanelBody(props) {
           h(G.Icon, { name: 'folder', size: 13 }),
           h('span', null, t('project.issuesEmpty', { n: emptyProjectCount })))
         : null)
+
+  const syncBanner = externalUpdate
+    ? h('div', { className: 'dside-project-sync-banner' },
+      h(G.Icon, { name: 'refresh', size: 14 }),
+      h('span', { className: 'dside-project-sync-text' }, t('project.externalUpdateHint')),
+      h(G.Btn, {
+        variant: 'outline',
+        size: 'sm',
+        icon: 'refresh',
+        onClick: () => void applyExternalUpdate(),
+      }, t('project.reload')))
+    : null
 
   const picker = h('div', { className: 'dside-project-picker' },
     projects.length === 0
@@ -2318,6 +2479,7 @@ function ProjectPanelBody(props) {
 
   return h('div', { className: G.classNames('dside-root dside-project-root', rightbar && 'is-rightbar'), 'data-dsh-project-panel': '' },
     header,
+    syncBanner,
     loading && projects.length === 0
       ? h('div', { className: 'dside-project-loading' }, h(G.Spinner, { size: 16 }), h('span', null, t('project.loading')))
       : (selectedProject === null ? picker : detail),

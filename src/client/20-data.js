@@ -71,33 +71,167 @@ G.useProjectLive = function useProjectLive() {
   return { sessionsService, workspacesService, sessions, workspaces }
 }
 
+const PROJECT_SYNC_KEY = 'projectSyncAt'
+const PROJECT_SYNC_CHANNEL = 'dsh-project:projects'
+const PROJECT_SYNC_EVENT = 'dsh-project:data-changed'
+
+/** 通知同标签页实例、其它标签页和其它窗口重新读取项目列表。 */
+G.notifyProjectDataChanged = function notifyProjectDataChanged() {
+  try {
+    G.storage.set(PROJECT_SYNC_KEY, Date.now())
+  } catch {
+    /* ignore */
+  }
+  try {
+    window.dispatchEvent(new CustomEvent(PROJECT_SYNC_EVENT))
+  } catch {
+    /* ignore */
+  }
+  try {
+    if (typeof BroadcastChannel === 'function') {
+      const channel = new BroadcastChannel(PROJECT_SYNC_CHANNEL)
+      channel.postMessage('projects-changed')
+      window.setTimeout(() => {
+        try { channel.close() } catch { /* ignore */ }
+      }, 0)
+    }
+  } catch {
+    /* ignore */
+  }
+}
+
 /** 项目列表 Host 数据。 */
 G.useProjectsData = function useProjectsData() {
   const [loading, setLoading] = useState(true)
   const [projects, setProjects] = useState([])
   const [hostWorkspaces, setHostWorkspaces] = useState([])
   const [errors, setErrors] = useState([])
+  const [externalUpdate, setExternalUpdate] = useState(false)
+  const dataRef = useRef({ projects: [], workspaces: [], errors: [] })
+  const pendingRef = useRef(null)
+  const checkingRef = useRef(false)
+
+  const applyResult = useCallback((result) => {
+    const next = {
+      projects: Array.isArray(result?.projects) ? result.projects : [],
+      workspaces: Array.isArray(result?.workspaces) ? result.workspaces : [],
+      errors: Array.isArray(result?.errors) ? result.errors : [],
+    }
+    G.hostPlatform = typeof result?.platform === 'string' ? result.platform : ''
+    dataRef.current = next
+    pendingRef.current = null
+    setProjects(next.projects)
+    setHostWorkspaces(next.workspaces)
+    setErrors(next.errors)
+    setExternalUpdate(false)
+  }, [])
 
   const refresh = useCallback(async () => {
     setLoading(true)
     try {
       const result = await G.api('project.list', {})
-      G.hostPlatform = typeof result?.platform === 'string' ? result.platform : ''
-      setProjects(Array.isArray(result?.projects) ? result.projects : [])
-      setHostWorkspaces(Array.isArray(result?.workspaces) ? result.workspaces : [])
-      setErrors(Array.isArray(result?.errors) ? result.errors : [])
+      applyResult(result)
     } catch (error) {
       G.toast(G.errorMessage(error))
     } finally {
       setLoading(false)
     }
+  }, [applyResult])
+
+  /* 后台检查只标记变化，不打断当前编辑。 */
+  const checkExternalChange = useCallback(async () => {
+    if (checkingRef.current) return
+    checkingRef.current = true
+    try {
+      const result = await G.api('project.list', {})
+      const current = dataRef.current
+      const changed = JSON.stringify({
+        projects: Array.isArray(result?.projects) ? result.projects : [],
+        workspaces: Array.isArray(result?.workspaces) ? result.workspaces : [],
+        errors: Array.isArray(result?.errors) ? result.errors : [],
+      }) !== JSON.stringify(current)
+      if (changed) {
+        pendingRef.current = result
+        setExternalUpdate(true)
+      }
+    } catch {
+      /* 后台检查失败保持静默，下一次焦点/轮询再试 */
+    } finally {
+      checkingRef.current = false
+    }
   }, [])
+
+  const applyExternalUpdate = useCallback(async () => {
+    if (pendingRef.current !== null) {
+      applyResult(pendingRef.current)
+      return
+    }
+    await refresh()
+  }, [applyResult, refresh])
 
   useEffect(() => {
     void refresh()
   }, [refresh])
 
-  return { loading, projects, hostWorkspaces, errors, refresh }
+  /* 窗口重新获得焦点、回到前台时检查；后台标签页不轮询。 */
+  useEffect(() => {
+    const check = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
+      void checkExternalChange()
+    }
+    const onVisibility = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible') check()
+    }
+    const timer = window.setInterval(check, 20000)
+    window.addEventListener('focus', check)
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => {
+      window.clearInterval(timer)
+      window.removeEventListener('focus', check)
+      document.removeEventListener('visibilitychange', onVisibility)
+    }
+  }, [checkExternalChange])
+
+  useEffect(() => {
+    const sync = async () => {
+      try {
+        const result = await G.api('project.list', {})
+        const next = {
+          projects: Array.isArray(result?.projects) ? result.projects : [],
+          workspaces: Array.isArray(result?.workspaces) ? result.workspaces : [],
+          errors: Array.isArray(result?.errors) ? result.errors : [],
+        }
+        if (JSON.stringify(next) !== JSON.stringify(dataRef.current)) applyResult(result)
+      } catch {
+        /* 同步失败保持当前列表 */
+      }
+    }
+    let channel = null
+    let hasChannel = false
+    try {
+      if (typeof BroadcastChannel === 'function') {
+        channel = new BroadcastChannel(PROJECT_SYNC_CHANNEL)
+        hasChannel = true
+        channel.onmessage = () => { void sync() }
+      }
+    } catch {
+      channel = null
+    }
+    const onLocal = () => { void sync() }
+    const onStorage = (event) => {
+      if (hasChannel) return
+      if (event.key === G.STORAGE_PREFIX + PROJECT_SYNC_KEY) void sync()
+    }
+    window.addEventListener(PROJECT_SYNC_EVENT, onLocal)
+    window.addEventListener('storage', onStorage)
+    return () => {
+      if (channel !== null) channel.close()
+      window.removeEventListener(PROJECT_SYNC_EVENT, onLocal)
+      window.removeEventListener('storage', onStorage)
+    }
+  }, [applyResult])
+
+  return { loading, projects, hostWorkspaces, errors, refresh, externalUpdate, applyExternalUpdate }
 }
 
 /**
