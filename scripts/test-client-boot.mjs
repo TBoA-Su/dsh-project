@@ -398,5 +398,11 @@ check('project mutations notify other views and windows', () => {
   assert(bundle.includes('PROJECT_SYNC_CHANNEL'), 'project sync channel missing')
   assert(bundle.includes('BroadcastChannel'), 'cross-window sync missing')
 })
+check('project context viewer and auto context setting are wired', () => {
+  assert(bundle.includes("project.context"), 'project context API usage missing')
+  assert(bundle.includes('projectAutoContext'), 'auto context setting missing')
+  assert(String(G.CSS ?? '').includes('.dside-context-markdown'), 'context viewer style missing')
+  assert(G.t('project.viewContext') !== 'project.viewContext', 'context viewer locale missing')
+})
 console.log(`\n${checks} checks passed, ${failures} failed`)
 if (failures > 0) process.exit(1)

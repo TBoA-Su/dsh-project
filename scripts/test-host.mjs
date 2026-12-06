@@ -16,6 +16,7 @@ import {
   listWorkspaces,
   moveProject,
   saveProject,
+  readProjectContext,
 } from '../host/project.js'
 
 function createContext(paths) {
@@ -284,6 +285,53 @@ test('rotates oversized diagnostics logs', async () => {
     else process.env.DSH_HOME = oldHome
     await rm(root, { recursive: true, force: true })
   }
+})
+
+test('writes project context and maintains the instructions block', async () => {
+  await withDirs(['main', 'member'], async ([main, member]) => {
+    const ctx = createContext([main, member])
+    await createProject(ctx, { mainPath: main, name: 'Demo', autoInstructions: true })
+    await saveProject(ctx, {
+      mainPath: main,
+      revision: 1,
+      name: 'Demo',
+      members: [main, member],
+      autoInstructions: true,
+    })
+
+    const markdown = await readFile(join(main, '.dsh-project', 'PROJECT.md'), 'utf8')
+    assert.match(markdown, /# Demo/)
+    assert.ok(markdown.includes(member))
+
+    const instructions = await readFile(join(main, 'AGENTS.local.md'), 'utf8')
+    assert.ok(instructions.includes('<!-- dsh-project:start -->'))
+    assert.ok(instructions.includes('<!-- dsh-project:end -->'))
+
+    const context = await readProjectContext(ctx, { mainPath: main })
+    assert.equal(context.project.name, 'Demo')
+    assert.ok(context.markdown.includes(member))
+  })
+})
+
+test('keeps user content outside the managed instructions block', async () => {
+  await withDirs(['main'], async ([main]) => {
+    const ctx = createContext([main])
+    await writeFile(join(main, 'AGENTS.local.md'), '# Mine\n\nkeep this line\n', 'utf8')
+    await createProject(ctx, { mainPath: main, name: 'Demo', autoInstructions: true })
+    const instructions = await readFile(join(main, 'AGENTS.local.md'), 'utf8')
+    assert.ok(instructions.includes('keep this line'))
+    assert.ok(instructions.includes('<!-- dsh-project:start -->'))
+  })
+})
+
+test('removes context files when the project is deleted', async () => {
+  await withDirs(['main'], async ([main]) => {
+    const ctx = createContext([main])
+    await createProject(ctx, { mainPath: main, name: 'Demo', autoInstructions: true })
+    await deleteProject(ctx, { mainPath: main, revision: 1 })
+    await assert.rejects(readFile(join(main, '.dsh-project', 'PROJECT.md'), 'utf8'), (error) => error.code === 'ENOENT')
+    await assert.rejects(readFile(join(main, 'AGENTS.local.md'), 'utf8'), (error) => error.code === 'ENOENT')
+  })
 })
 
 test('reports invalid project files without failing the whole list', async () => {

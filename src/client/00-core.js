@@ -139,6 +139,8 @@ G.DEFAULT_SETTINGS = {
   rightbarView: 'page',
   /** 点击会话：'navigate' 跳原生会话（默认）、'embed' 在项目面板内直接打开对话。 */
   sessionOpen: 'navigate',
+  /** 是否把项目上下文写进主工作区 AGENTS.local.md，让新主会话自动感知项目（默认关闭）。 */
+  projectAutoContext: false,
 }
 
 G.readSettings = function readSettings() {
@@ -908,6 +910,18 @@ G.CSS = `
 .dside-project-conv-loading { flex-direction: row; gap: 8px; font-size: 12.5px; }
 .dside-project-conv-fallback p { margin: 0; }
 .dside-project-loading { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; gap: 8px; color: var(--dside-text-dim); }
+.dside-context-view { display: flex; flex-direction: column; gap: 10px; }
+.dside-context-paths { display: flex; flex-direction: column; gap: 4px; }
+.dside-context-path { display: flex; align-items: baseline; gap: 8px; font-size: 11.5px; color: var(--dside-text-dim); }
+.dside-context-path code { font-family: var(--dsw-font-mono, ui-monospace, monospace); font-size: 11px; color: var(--dsw-alias-label-primary, var(--dside-text)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dside-context-markdown {
+  max-height: 46vh; overflow: auto; margin: 0; padding: 12px;
+  border: 1px solid var(--dsw-alias-border-l1, var(--dside-border));
+  border-radius: 10px; background: var(--dsw-alias-bg-module-platform, var(--dside-layer));
+  color: var(--dsw-alias-label-primary, var(--dside-text));
+  font-family: var(--dsw-font-mono, ui-monospace, monospace); font-size: 12px; line-height: 1.6;
+  white-space: pre-wrap; word-break: break-word;
+}
 .dside-project-modal-hint { margin: 0 0 6px; color: var(--dside-text-dim); font-size: 12.5px; line-height: 1.55; }
 .dside-project-source {
   display: flex; gap: 3px; margin: 2px 0 12px; padding: 3px;

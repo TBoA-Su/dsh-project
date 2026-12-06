@@ -6,7 +6,8 @@
  *   - projectSidebar：仅右侧栏 / 右侧栏 + 左侧项目面板；
  *   - rightbarView：完整项目页 / 项目树；
  *   - sessionOpen：跳转原生会话 / 项目内嵌对话；
- *   - rememberProject：重新打开 DSH 时回到上次打开的项目。
+ *   - rememberProject：重新打开 DSH 时回到上次打开的项目；
+ *   - projectAutoContext：把项目上下文写进主工作区 AGENTS.local.md。
  */
 'use strict'
 
@@ -87,6 +88,10 @@ G.SettingsSection = function SettingsSection() {
       value: settings.rightbarView,
       options: rightbarViewOptions,
       onChange: (value) => update({ rightbarView: value }),
+    })),
+    settingsRow('settings.projectAutoContext', 'settings.projectAutoContextHint', h(G.Toggle, {
+      checked: settings.projectAutoContext === true,
+      onChange: (next) => update({ projectAutoContext: next }),
     })),
     settingsRow('settings.rememberProject', 'settings.rememberProjectHint', h(G.Toggle, {
       checked: settings.rememberProject === true,

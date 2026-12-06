@@ -33,6 +33,7 @@ function ProjectPanelBody(props) {
   const t = G.t
   const rightbar = props !== null && props !== undefined && props.rightbar === true
   const sessionOpen = rightbar ? 'navigate' : settings.sessionOpen === 'embed' ? 'embed' : 'navigate'
+  const autoInstructions = settings.projectAutoContext === true
   const { loading, projects, hostWorkspaces, errors, refresh, externalUpdate, applyExternalUpdate } = G.useProjectsData()
   const { sessionsService, workspacesService, sessions, workspaces, findWorkspace, sessionsOf, archivedSessionsOf } = G.useProjectWorkspaceLookup(hostWorkspaces)
 
@@ -67,6 +68,7 @@ function ProjectPanelBody(props) {
   const [deleteWorkspaces, setDeleteWorkspaces] = useState(false)
   const [archiveTarget, setArchiveTarget] = useState(null)
   const [renameTarget, setRenameTarget] = useState(null)
+  const [contextView, setContextView] = useState(null)
   const [renameDraft, setRenameDraft] = useState('')
 
   /* 记录一次面板挂载（诊断用途，不阻塞渲染）。 */
@@ -338,7 +340,7 @@ function ProjectPanelBody(props) {
           const ensured = await G.api('workspace.ensure', { path })
           path = ensured.path
         }
-        const project = await G.api('project.create', { mainPath: path, name: draft.name })
+        const project = await G.api('project.create', { mainPath: path, name: draft.name, autoInstructions })
         setModal(null)
         await refresh()
         G.notifyProjectDataChanged()
@@ -357,6 +359,7 @@ function ProjectPanelBody(props) {
           revision: selectedProject.revision,
           name: draft.name,
           members: selectedProject.members.map((member) => member.path),
+          autoInstructions,
         })
         setModal(null)
         await refresh()
@@ -377,7 +380,7 @@ function ProjectPanelBody(props) {
         }
         const members = selectedProject.members.map((member) => member.path)
         if (!members.some((value) => projectSamePath(value, path))) members.push(path)
-        await G.api('project.save', { mainPath: selectedProject.mainPath, revision: selectedProject.revision, name: selectedProject.name, members })
+        await G.api('project.save', { mainPath: selectedProject.mainPath, revision: selectedProject.revision, name: selectedProject.name, members, autoInstructions })
         setModal(null)
         await refresh()
         G.notifyProjectDataChanged()
@@ -393,7 +396,7 @@ function ProjectPanelBody(props) {
     }
     await runBusy(async () => {
       const members = selectedProject.members.map((member) => member.path).filter((member) => !projectSamePath(member, path))
-      await G.api('project.save', { mainPath: selectedProject.mainPath, revision: selectedProject.revision, name: selectedProject.name, members })
+      await G.api('project.save', { mainPath: selectedProject.mainPath, revision: selectedProject.revision, name: selectedProject.name, members, autoInstructions })
       await refresh()
       G.notifyProjectDataChanged()
     })
@@ -402,7 +405,7 @@ function ProjectPanelBody(props) {
   const setMain = useCallback(async (path) => {
     if (selectedProject === null || projectSamePath(path, selectedProject.mainPath)) return
     await runBusy(async () => {
-      const project = await G.api('project.move', { mainPath: selectedProject.mainPath, revision: selectedProject.revision, newMainPath: path })
+      const project = await G.api('project.move', { mainPath: selectedProject.mainPath, revision: selectedProject.revision, newMainPath: path, autoInstructions })
       openProject(project !== null && project !== undefined && typeof project.mainPath === 'string' ? project.mainPath : path)
       await refresh()
       G.notifyProjectDataChanged()
@@ -530,6 +533,19 @@ function ProjectPanelBody(props) {
       G.toast(t('project.sessionRestored'))
     })
   }, [unarchiveSessionApi, runBusy, refresh, t])
+
+  const openProjectContext = useCallback(async () => {
+    if (selectedProject === null) return
+    await runBusy(async () => {
+      const context = await G.api('project.context', { mainPath: selectedProject.mainPath })
+      setContextView({
+        markdown: typeof context?.markdown === 'string' ? context.markdown : '',
+        contextPath: typeof context?.contextPath === 'string' ? context.contextPath : '',
+        instructionsPath: typeof context?.instructionsPath === 'string' ? context.instructionsPath : '',
+      })
+      setModal({ type: 'projectContext' })
+    })
+  }, [selectedProject, runBusy])
 
   const openRenameSession = useCallback((session) => {
     if (session === null || session === undefined) return
@@ -858,6 +874,7 @@ function ProjectPanelBody(props) {
             },
           })
           : null,
+        h(G.IconBtn, { icon: 'ai', title: t('project.viewContext'), onClick: () => void openProjectContext(), disabled: busy }),
         h(G.IconBtn, { icon: 'edit', title: t('project.rename'), onClick: openRename, disabled: busy }),
         h(G.IconBtn, { icon: 'refresh', title: t('project.refresh'), onClick: () => void refresh() })))
 
@@ -984,6 +1001,27 @@ function ProjectPanelBody(props) {
           value: draft.name,
           onChange: (value) => setDraft((current) => ({ ...current, name: value })),
         })))
+    }
+    if (modal.type === 'projectContext') {
+      const context = contextView
+      return h(G.Modal, {
+        title: t('project.viewContext'),
+        wide: true,
+        onClose: () => {
+          setModal(null)
+          setContextView(null)
+        },
+        footer: [
+          h(G.Btn, { key: 'close', variant: 'ghost', onClick: () => { setModal(null); setContextView(null) } }, t('common.close')),
+        ],
+      },
+      context === null
+        ? h(G.Empty, { icon: 'warning', title: t('project.contextUnavailable') })
+        : h('div', { className: 'dside-context-view' },
+          h('div', { className: 'dside-context-paths' },
+            h('div', { className: 'dside-context-path' }, h('span', null, t('project.contextFile')), h('code', null, context.contextPath)),
+            h('div', { className: 'dside-context-path' }, h('span', null, t('project.instructionsFile')), h('code', null, context.instructionsPath))),
+          h('pre', { className: 'dside-context-markdown' }, context.markdown)))
     }
     if (modal.type === 'archivedSessions') {
       return h(G.Modal, {

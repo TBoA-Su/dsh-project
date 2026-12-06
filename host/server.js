@@ -13,6 +13,7 @@ import {
   deleteProject,
   ensureWorkspace,
   moveProject,
+  readProjectContext,
 } from './project.js'
 import { diagAppend, diagnosticsPath } from './diagnostics.js'
 
@@ -22,6 +23,7 @@ const ROUTES = {
   'project.save': (ctx, body) => saveProject(ctx, body),
   'project.delete': (ctx, body) => deleteProject(ctx, body),
   'project.move': (ctx, body) => moveProject(ctx, body),
+  'project.context': (ctx, body) => readProjectContext(ctx, body),
   'workspace.list': (ctx) => ({ workspaces: listWorkspaces(ctx) }),
   'workspace.ensure': (ctx, body) => ensureWorkspace(ctx, body),
   'diag.log': (ctx, body) => diagAppend(body?.kind, body?.message, body?.data),

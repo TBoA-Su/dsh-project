@@ -21,6 +21,7 @@ import { readFile, writeFile, rename, unlink, mkdir, stat } from 'node:fs/promis
 import { basename, dirname, join, isAbsolute } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { ApiError } from './util.js'
+import { syncProjectContext, clearProjectContext, renderProjectMarkdown } from './context.js'
 
 const PROJECT_FILE = '.dsh-project.json'
 const PROJECT_VERSION = 1
@@ -225,6 +226,8 @@ function normalizeProject(parsed, mainWorkspace, workspaces) {
     mainWorkspaceId: mainWorkspace.workspaceId,
     revision: project.revision,
     members,
+    contextPath: join(mainWorkspace.path, '.dsh-project', 'PROJECT.md'),
+    instructionsPath: join(mainWorkspace.path, 'AGENTS.local.md'),
   }
 }
 
@@ -283,6 +286,32 @@ async function readProjectFile(mainPath) {
   }
 }
 
+/** 项目上下文写入失败不阻断项目本身，只记录诊断。 */
+async function syncContext(project, body = {}) {
+  const autoInstructions = body !== null && typeof body === 'object' && body.autoInstructions === true
+  try {
+    await syncProjectContext(project, { autoInstructions })
+  } catch (error) {
+    // 上下文文件是辅助产物；失败时保留项目数据，由客户端提示用户。
+    throw new ApiError('project-context-failed', error instanceof Error ? error.message : String(error), 500)
+  }
+}
+
+/** 读取一个项目的上下文视图（只读，不写文件）。 */
+export async function readProjectContext(ctx, body = {}) {
+  const workspaces = listWorkspaces(ctx)
+  const mainWorkspace = requireWorkspace(workspaces, body.mainPath, 'mainPath')
+  const existing = await readProjectFile(mainWorkspace.path)
+  if (existing === undefined) throw new ApiError('project-unknown', 'Project file does not exist', 404)
+  const project = normalizeProject(existing, mainWorkspace, workspaces)
+  return {
+    project,
+    markdown: renderProjectMarkdown(project),
+    contextPath: project.contextPath,
+    instructionsPath: project.instructionsPath,
+  }
+}
+
 /** 新建项目（主工作区必须已注册）。 */
 export async function createProject(ctx, body = {}) {
   return serializeMutation(async () => {
@@ -305,7 +334,9 @@ export async function createProject(ctx, body = {}) {
       updatedAt: now,
     }
     await writeProjectFile(mainWorkspace.path, payload)
-    return normalizeProject(payload, mainWorkspace, listWorkspaces(ctx))
+    const project = normalizeProject(payload, mainWorkspace, listWorkspaces(ctx))
+    await syncContext(project, body)
+    return project
   })
 }
 
@@ -344,7 +375,9 @@ export async function saveProject(ctx, body = {}) {
       updatedAt: new Date().toISOString(),
     }
     await writeProjectFile(mainWorkspace.path, payload)
-    return normalizeProject(payload, mainWorkspace, listWorkspaces(ctx))
+    const project = normalizeProject(payload, mainWorkspace, listWorkspaces(ctx))
+    await syncContext(project, body)
+    return project
   })
 }
 
@@ -368,6 +401,7 @@ export async function deleteProject(ctx, body = {}) {
       }
       throw new ApiError('project-delete-failed', error instanceof Error ? error.message : String(error), 500)
     }
+    await clearProjectContext(mainWorkspace.path, { autoInstructions: true })
     return { deleted: true, mainPath: mainWorkspace.path }
   })
 }
@@ -409,12 +443,15 @@ export async function moveProject(ctx, body = {}) {
       updatedAt: new Date().toISOString(),
     }
     await writeProjectFile(to.path, payload)
+    const project = normalizeProject(payload, to, listWorkspaces(ctx))
+    await syncContext(project, body)
+    await clearProjectContext(from.path, { autoInstructions: true })
     try {
       await unlink(join(from.path, PROJECT_FILE))
     } catch {
       /* 旧文件已不存在，视为成功 */
     }
-    return normalizeProject(payload, to, listWorkspaces(ctx))
+    return project
   })
 }
 
