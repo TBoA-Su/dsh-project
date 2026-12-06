@@ -1,0 +1,8 @@
+# dsh-project bundle patch
+#
+# Host 半（index.js）与浏览器半（client.js，经 exports["./client"] 解析）共用这一行：
+# - `id` 是稳定的 Loader 条目身份，profile 的用户层可用它做 config 覆盖；
+# - `name` 必须是包名原样，dsh-client-modules 以包名作为浏览器模块 id。
+- insert:
+    - id: dsh-project
+      name: 'dsh-project'

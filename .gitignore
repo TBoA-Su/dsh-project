@@ -1,0 +1,8 @@
+node_modules/
+DESIGN.md
+HANDOFF.md
+docs/
+*.log
+*.bak
+*.tmp
+.DS_Store

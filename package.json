@@ -1,0 +1,48 @@
+{
+  "name": "dsh-project",
+  "version": "0.0.1",
+  "description": "DSH 项目管理插件：把多个 DSH 工作区组织成项目，并在右侧栏提供项目页/项目树。",
+  "type": "module",
+  "main": "./index.js",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "host",
+    "locale/*.json",
+    "cordis.patch.yml",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE",
+    "assets"
+  ],
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "plugin",
+    "project",
+    "workspace"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true
+    }
+  },
+  "scripts": {
+    "build": "node scripts/build-client.mjs",
+    "build:client": "node scripts/build-client.mjs",
+    "test": "npm run test:client && npm run test:host",
+    "test:client": "node scripts/test-client-boot.mjs",
+    "test:host": "node --test scripts/test-host.mjs",
+    "check": "npm run build && npm test"
+  },
+  "license": "MIT"
+}

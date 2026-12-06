@@ -1,0 +1,298 @@
+/**
+ * Host API 测试：使用临时目录和假的 workspaceRegistry，不依赖 DSH 运行时。
+ * 运行：node --test scripts/test-host.mjs
+ */
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { mkdtemp, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { diagAppend, diagnosticsPath } from '../host/diagnostics.js'
+import {
+  createProject,
+  deleteProject,
+  ensureWorkspace,
+  listProjects,
+  listWorkspaces,
+  moveProject,
+  saveProject,
+} from '../host/project.js'
+
+function createContext(paths) {
+  const workspaces = paths.map((path, index) => ({
+    id: `ws-${index}`,
+    path,
+    title: `Workspace ${index}`,
+    sessionIds: [],
+  }))
+  const registry = {
+    list: () => workspaces.map((workspace) => ({ ...workspace, sessionIds: [...workspace.sessionIds] })),
+    create: async (path, title) => {
+      const workspace = {
+        id: `ws-${workspaces.length}`,
+        path,
+        title: typeof title === 'string' && title !== '' ? title : path,
+        sessionIds: [],
+      }
+      workspaces.push(workspace)
+      return { ...workspace }
+    },
+  }
+  return {
+    workspaces,
+    get(service) {
+      return service === 'workspaceRegistry' ? registry : undefined
+    },
+  }
+}
+
+async function withDirs(names, run) {
+  const root = await mkdtemp(join(tmpdir(), 'dsh-project-test-'))
+  const dirs = names.map((name) => join(root, name))
+  for (const dir of dirs) await mkdir(dir, { recursive: true })
+  try {
+    await run(dirs, root)
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+}
+
+test('creates, lists and deletes a project', async () => {
+  await withDirs(['main'], async ([main]) => {
+    const ctx = createContext([main])
+    const project = await createProject(ctx, { mainPath: main, name: 'Demo' })
+    assert.equal(project.name, 'Demo')
+    assert.equal(project.mainPath, main)
+    assert.equal(project.revision, 1)
+    assert.equal(project.members.length, 1)
+
+    const file = JSON.parse(await readFile(join(main, '.dsh-project.json'), 'utf8'))
+    assert.equal(file.version, 1)
+    assert.equal(file.mainWorkspacePath, main)
+    assert.equal(file.mainWorkspaceId, 'ws-0')
+    assert.equal(file.members[0].workspaceId, 'ws-0')
+
+    const listed = await listProjects(ctx)
+    assert.equal(listed.projects.length, 1)
+    assert.equal(listed.projects[0].name, 'Demo')
+
+    await assert.rejects(
+      createProject(ctx, { mainPath: main, name: 'Again' }),
+      (error) => error.code === 'project-exists',
+    )
+
+    await deleteProject(ctx, { mainPath: main, revision: 1 })
+    await assert.rejects(
+      deleteProject(ctx, { mainPath: main, revision: 1 }),
+      (error) => error.code === 'project-unknown',
+    )
+  })
+})
+
+test('saves members, rejects unregistered workspace and moves the project', async () => {
+  await withDirs(['main', 'member', 'outside'], async ([main, member, outside]) => {
+    const ctx = createContext([main, member])
+    await createProject(ctx, { mainPath: main, name: 'Demo' })
+
+    const saved = await saveProject(ctx, {
+      mainPath: main,
+      revision: 1,
+      name: 'Demo renamed',
+      members: [main, member],
+    })
+    assert.equal(saved.name, 'Demo renamed')
+    assert.equal(saved.revision, 2)
+    assert.deepEqual(saved.members.map((entry) => entry.path).sort(), [main, member].sort())
+
+    await assert.rejects(
+      saveProject(ctx, { mainPath: main, revision: 2, name: 'Bad', members: [main, outside] }),
+      (error) => error.code === 'workspace-unknown',
+    )
+
+    const moved = await moveProject(ctx, { mainPath: main, revision: 2, newMainPath: member })
+    assert.equal(moved?.mainPath, member)
+    await assert.rejects(readFile(join(main, '.dsh-project.json'), 'utf8'), (error) => error.code === 'ENOENT')
+    assert.equal(JSON.parse(await readFile(join(member, '.dsh-project.json'), 'utf8')).mainWorkspacePath, member)
+  })
+})
+
+test('rejects stale revisions and serializes concurrent writes', async () => {
+  await withDirs(['main', 'member'], async ([main, member]) => {
+    const ctx = createContext([main, member])
+    const project = await createProject(ctx, { mainPath: main, name: 'Demo' })
+
+    await assert.rejects(
+      saveProject(ctx, { mainPath: main, revision: project.revision - 1, name: 'Stale', members: [main] }),
+      (error) => error.code === 'project-conflict',
+    )
+
+    const results = await Promise.allSettled([
+      saveProject(ctx, { mainPath: main, revision: 1, name: 'One', members: [main] }),
+      saveProject(ctx, { mainPath: main, revision: 1, name: 'Two', members: [main] }),
+    ])
+    assert.equal(results.filter((entry) => entry.status === 'fulfilled').length, 1)
+    const rejected = results.find((entry) => entry.status === 'rejected')
+    assert.equal(rejected.reason.code, 'project-conflict')
+
+    const current = (await listProjects(ctx)).projects[0]
+    assert.equal(current.revision, 2)
+
+    await createProject(ctx, { mainPath: member, name: 'Member project' })
+    await assert.rejects(
+      moveProject(ctx, { mainPath: main, revision: current.revision, newMainPath: member }),
+      (error) => error.code === 'project-conflict',
+    )
+  })
+})
+
+test('ensureWorkspace validates and registers directories', async () => {
+  await withDirs(['existing', 'new'], async ([existing, fresh]) => {
+    const ctx = createContext([existing])
+    const found = await ensureWorkspace(ctx, { path: existing })
+    assert.equal(found.path, existing)
+
+    const created = await ensureWorkspace(ctx, { path: fresh, title: 'Fresh' })
+    assert.equal(created.path, fresh)
+    assert.equal(created.title, 'Fresh')
+    assert.equal(listWorkspaces(ctx).length, 2)
+
+    await assert.rejects(
+      ensureWorkspace(ctx, { path: join(fresh, 'missing') }),
+      (error) => error.code === 'not-found',
+    )
+    await assert.rejects(
+      ensureWorkspace(ctx, { path: 'relative/path' }),
+      (error) => error.code === 'bad-request',
+    )
+  })
+})
+
+test('keeps project links when workspace directories move', async () => {
+  await withDirs(['main', 'member'], async ([main, member], root) => {
+    const ctx = createContext([main, member])
+    await createProject(ctx, { mainPath: main, name: 'Demo' })
+    await saveProject(ctx, {
+      mainPath: main,
+      revision: 1,
+      name: 'Demo',
+      members: [main, member],
+    })
+
+    const movedMember = join(root, 'member-moved')
+    await rename(member, movedMember)
+    ctx.workspaces[1].path = movedMember
+
+    let listed = await listProjects(ctx)
+    let project = listed.projects[0]
+    assert.ok(project.members.some((entry) => entry.path === movedMember))
+    assert.ok(project.members.some((entry) => entry.workspaceId === 'ws-1'))
+
+    const movedMain = join(root, 'main-moved')
+    await rename(main, movedMain)
+    ctx.workspaces[0].path = movedMain
+
+    listed = await listProjects(ctx)
+    project = listed.projects[0]
+    assert.equal(project.mainPath, movedMain)
+    assert.equal(project.mainWorkspaceId, 'ws-0')
+    assert.ok(project.members.some((entry) => entry.path === movedMember))
+    assert.ok(project.members.some((entry) => entry.path === movedMain))
+
+    const saved = await saveProject(ctx, {
+      mainPath: movedMain,
+      revision: project.revision,
+      name: project.name,
+      members: project.members.map((entry) => entry.path),
+    })
+    assert.equal(saved.revision, project.revision + 1)
+  })
+})
+
+test('rejects legacy string member entries', async () => {
+  await withDirs(['main', 'member'], async ([main, member]) => {
+    const ctx = createContext([main, member])
+    await writeFile(join(main, '.dsh-project.json'), JSON.stringify({
+      version: 1,
+      revision: 1,
+      name: 'Legacy',
+      mainWorkspaceId: 'ws-0',
+      mainWorkspacePath: main,
+      members: [main, member],
+    }), 'utf8')
+
+    const listed = await listProjects(ctx)
+    assert.equal(listed.projects.length, 0)
+    assert.equal(listed.errors.length, 1)
+  })
+})
+
+test('rejects unsupported project versions', async () => {
+  await withDirs(['main'], async ([main]) => {
+    const ctx = createContext([main])
+    await writeFile(join(main, '.dsh-project.json'), JSON.stringify({
+      version: 99,
+      name: 'Future',
+      mainWorkspacePath: main,
+      members: [main],
+    }), 'utf8')
+    const listed = await listProjects(ctx)
+    assert.equal(listed.projects.length, 0)
+    assert.equal(listed.errors.length, 1)
+  })
+})
+
+test('enforces project name, member and file size limits', async () => {
+  await withDirs(['main'], async ([main]) => {
+    const ctx = createContext([main])
+    await assert.rejects(
+      createProject(ctx, { mainPath: main, name: 'x'.repeat(121) }),
+      (error) => error.code === 'project-limit',
+    )
+
+    await createProject(ctx, { mainPath: main, name: 'Demo' })
+    const file = JSON.parse(await readFile(join(main, '.dsh-project.json'), 'utf8'))
+    file.members = Array.from({ length: 101 }, (_, index) => ({
+      workspaceId: `ws-${index}`,
+      path: join(main, `member-${index}`),
+    }))
+    await writeFile(join(main, '.dsh-project.json'), JSON.stringify(file), 'utf8')
+    let listed = await listProjects(ctx)
+    assert.equal(listed.projects.length, 0)
+    assert.equal(listed.errors.length, 1)
+
+    await writeFile(join(main, '.dsh-project.json'), 'x'.repeat(256 * 1024 + 1), 'utf8')
+    listed = await listProjects(ctx)
+    assert.equal(listed.projects.length, 0)
+    assert.equal(listed.errors.length, 1)
+  })
+})
+
+test('rotates oversized diagnostics logs', async () => {
+  const oldHome = process.env.DSH_HOME
+  const root = await mkdtemp(join(tmpdir(), 'dsh-project-diag-'))
+  process.env.DSH_HOME = root
+  try {
+    const file = diagnosticsPath()
+    await writeFile(file, 'x'.repeat(1024 * 1024 + 1), 'utf8')
+    await diagAppend('test', 'rotated', { ok: true })
+    const backup = await readFile(`${file}.1`, 'utf8')
+    assert.ok(backup.startsWith('x'))
+    const current = await readFile(file, 'utf8')
+    assert.match(current, /"kind":"test"/)
+  } finally {
+    if (oldHome === undefined) delete process.env.DSH_HOME
+    else process.env.DSH_HOME = oldHome
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('reports invalid project files without failing the whole list', async () => {
+  await withDirs(['main'], async ([main]) => {
+    const ctx = createContext([main])
+    await writeFile(join(main, '.dsh-project.json'), '{broken', 'utf8')
+    const listed = await listProjects(ctx)
+    assert.equal(listed.projects.length, 0)
+    assert.equal(listed.errors.length, 1)
+    assert.equal(listed.errors[0].mainPath, main)
+  })
+})
