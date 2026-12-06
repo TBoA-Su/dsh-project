@@ -375,5 +375,12 @@ check('session rename uses the DSH session face', () => {
   assert(css.includes('.dside-project-session-actions'), 'session row action style missing')
   assert(G.t('project.renameSession') !== 'project.renameSession', 'session rename locale missing')
 })
+check('archived sessions expose restore controls', () => {
+  assert(bundle.includes('archivedSessionsOf'), 'archived session lookup missing')
+  assert(bundle.includes('unarchiveSession'), 'session unarchive API missing')
+  const css = String(G.CSS ?? '')
+  assert(css.includes('.dside-archive-row'), 'archived session style missing')
+  assert(G.t('project.restoreSession') !== 'project.restoreSession', 'session restore locale missing')
+})
 console.log(`\n${checks} checks passed, ${failures} failed`)
 if (failures > 0) process.exit(1)

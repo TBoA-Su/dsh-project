@@ -131,7 +131,18 @@ G.useProjectWorkspaceLookup = function useProjectWorkspaceLookup(hostWorkspaces)
       .filter((row) => row !== undefined && row !== null)
   }, [findWorkspace, live.sessions, live.workspaces])
 
-  return { ...live, findWorkspace, sessionsOf }
+  const archivedSessionsOf = useCallback((path) => {
+    const workspace = findWorkspace(path)
+    const ids = workspace === undefined || !Array.isArray(workspace.sessionIds) ? [] : workspace.sessionIds
+    const archived = new Set(Array.isArray(live.workspaces?.archivedSessionIds) ? live.workspaces.archivedSessionIds : [])
+    const byId = live.sessions !== undefined && live.sessions !== null && typeof live.sessions.byId === 'object' ? live.sessions.byId : {}
+    return ids
+      .filter((id) => archived.has(id))
+      .map((id) => byId[id])
+      .filter((row) => row !== undefined && row !== null)
+  }, [findWorkspace, live.sessions, live.workspaces])
+
+  return { ...live, findWorkspace, sessionsOf, archivedSessionsOf }
 }
 
 /** 交给 DSH 原生会话主面板（B/C 的共同出口）。 */

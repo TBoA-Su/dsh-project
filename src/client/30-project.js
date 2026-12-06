@@ -34,7 +34,7 @@ function ProjectPanelBody(props) {
   const rightbar = props !== null && props !== undefined && props.rightbar === true
   const sessionOpen = rightbar ? 'navigate' : settings.sessionOpen === 'embed' ? 'embed' : 'navigate'
   const { loading, projects, hostWorkspaces, errors, refresh } = G.useProjectsData()
-  const { sessionsService, workspacesService, sessions, workspaces, findWorkspace, sessionsOf } = G.useProjectWorkspaceLookup(hostWorkspaces)
+  const { sessionsService, workspacesService, sessions, workspaces, findWorkspace, sessionsOf, archivedSessionsOf } = G.useProjectWorkspaceLookup(hostWorkspaces)
 
   const initialSession = typeof G.openProjectSession === 'string' ? G.openProjectSession : null
 
@@ -157,6 +157,12 @@ function ProjectPanelBody(props) {
     ? undefined
     : selectedProject.members.find((member) => projectSamePath(member.path, selectedProject.mainPath))
   const mainSessions = selectedProject === null || mainMember === undefined ? [] : sessionsOf(mainMember.path)
+  const archivedGroups = selectedProject === null
+    ? []
+    : selectedProject.members
+      .map((member) => ({ member, sessions: archivedSessionsOf(member.path) }))
+      .filter((group) => group.sessions.length > 0)
+  const archivedTotal = archivedGroups.reduce((total, group) => total + group.sessions.length, 0)
 
   /* 非内嵌模式不需要保留 selectedSession/reference。 */
   useEffect(() => {
@@ -493,6 +499,32 @@ function ProjectPanelBody(props) {
     await archiveSession(target, { stopActivity: true })
   }, [archiveTarget, archiveSession])
 
+  const unarchiveSessionApi = useCallback(() => {
+    const uiWorkspace = G.ctx === null || G.ctx === undefined ? undefined : G.ctx.get('uiWorkspace')
+    if (uiWorkspace !== undefined && uiWorkspace !== null && typeof uiWorkspace.unarchiveSession === 'function') {
+      return (sessionId) => uiWorkspace.unarchiveSession(sessionId)
+    }
+    const workspaces = G.ctx === null || G.ctx === undefined ? undefined : G.ctx.get('workspaces')
+    if (workspaces !== undefined && workspaces !== null && typeof workspaces.unarchiveSession === 'function') {
+      return (sessionId) => workspaces.unarchiveSession(sessionId)
+    }
+    return null
+  }, [])
+
+  const restoreSession = useCallback(async (session) => {
+    if (session === null || session === undefined) return
+    const api = unarchiveSessionApi()
+    if (api === null) {
+      G.toast(t('project.unarchiveUnavailable'))
+      return
+    }
+    await runBusy(async () => {
+      await api(session.id)
+      await refresh()
+      G.toast(t('project.sessionRestored'))
+    })
+  }, [unarchiveSessionApi, runBusy, refresh, t])
+
   const openRenameSession = useCallback((session) => {
     if (session === null || session === undefined) return
     setRenameTarget(session)
@@ -794,6 +826,11 @@ function ProjectPanelBody(props) {
       h('div', { className: 'dside-project-header-actions' },
         h(G.Btn, { variant: 'primary', size: 'sm', icon: 'plus', title: t('project.newMainSession'), onClick: () => void createSession(selectedProject.mainPath) }, t('project.newMainSession')),
         h(G.Btn, { variant: 'outline', size: 'sm', icon: 'folder', title: t('project.addWorkspace'), onClick: openAdd, disabled: busy }, t('project.addWorkspace')),
+        h(G.IconBtn, {
+          icon: 'archive',
+          title: t('project.archivedSessions'),
+          onClick: () => setModal({ type: 'archivedSessions' }),
+        }),
         sessionOpen === 'embed' && selectedSessionId !== null
           ? h(G.IconBtn, {
             icon: 'external',
@@ -855,6 +892,30 @@ function ProjectPanelBody(props) {
     ? draft.newPath.trim() !== ''
     : draft.selectValue !== ''
 
+  const archivedContent = archivedTotal === 0
+    ? h(G.Empty, {
+      icon: 'archive',
+      title: t('project.noArchived'),
+      description: t('project.noArchivedHint'),
+    })
+    : h('div', { className: 'dside-archive-list' },
+      archivedGroups.map((group) => {
+        const rows = group.sessions.map((session) => h('div', { key: session.id, className: 'dside-archive-row' },
+          h('span', { className: 'dside-archive-name' }, session.displayTitle ?? t('project.sessionUntitled')),
+          h(G.Btn, {
+            variant: 'outline',
+            size: 'sm',
+            icon: 'unarchive',
+            disabled: busy,
+            onClick: () => void restoreSession(session),
+          }, t('project.restoreSession'))))
+        return h('section', { key: group.member.path, className: 'dside-archive-group' },
+          h('div', { className: 'dside-archive-title' },
+            h('span', null, group.member.title),
+            h('span', { className: 'dside-archive-path' }, group.member.path)),
+          rows)
+      }))
+
   const modalNode = modal === null ? null : (() => {
     if (modal.type === 'create') {
       return h(G.Modal, {
@@ -905,6 +966,16 @@ function ProjectPanelBody(props) {
           value: draft.name,
           onChange: (value) => setDraft((current) => ({ ...current, name: value })),
         })))
+    }
+    if (modal.type === 'archivedSessions') {
+      return h(G.Modal, {
+        title: t('project.archivedSessions'),
+        wide: true,
+        onClose: () => setModal(null),
+        footer: [
+          h(G.Btn, { key: 'close', variant: 'ghost', onClick: () => setModal(null) }, t('common.close')),
+        ],
+      }, archivedContent)
     }
     if (modal.type === 'renameSession') {
       return h(G.Modal, {

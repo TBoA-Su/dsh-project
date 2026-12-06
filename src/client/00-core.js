@@ -865,6 +865,14 @@ G.CSS = `
 .dside-project-session-row:focus-within .dside-project-session-actions { opacity: 1; }
 .dside-project-session-action { width: 24px; height: 24px; color: var(--dside-text-dim); }
 .dside-project-session-row:hover .dside-project-session-time { display: none; }
+.dside-archive-list { display: flex; flex-direction: column; gap: 16px; }
+.dside-archive-group { display: flex; flex-direction: column; gap: 4px; }
+.dside-archive-title { font-size: 12px; font-weight: 600; color: var(--dsw-alias-label-primary, var(--dside-text)); padding: 0 2px; }
+.dside-archive-path { margin-left: 6px; font-size: 10.5px; font-weight: 400; color: var(--dside-text-dim); }
+.dside-archive-row { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 4px 2px; border-bottom: 1px solid color-mix(in srgb, var(--dside-border) 55%, transparent); }
+.dside-archive-row:last-child { border-bottom: 0; }
+.dside-archive-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; color: var(--dside-text); }
+.dside-archive-row .dside-btn { flex: none; }
 .dside-project-empty { padding: 3px 8px 6px 24px; font-size: 11.5px; color: var(--dside-text-dim); }
 .dside-project-warning {
   margin: 4px 8px; padding: 6px 8px; border-radius: 6px; font-size: 11.5px;
