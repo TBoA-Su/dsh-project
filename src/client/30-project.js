@@ -341,6 +341,7 @@ function ProjectPanelBody(props) {
         const project = await G.api('project.create', { mainPath: path, name: draft.name })
         setModal(null)
         await refresh()
+        G.notifyProjectDataChanged()
         openProject(project?.mainPath ?? path)
       })
       return
@@ -359,6 +360,7 @@ function ProjectPanelBody(props) {
         })
         setModal(null)
         await refresh()
+        G.notifyProjectDataChanged()
       })
       return
     }
@@ -378,6 +380,7 @@ function ProjectPanelBody(props) {
         await G.api('project.save', { mainPath: selectedProject.mainPath, revision: selectedProject.revision, name: selectedProject.name, members })
         setModal(null)
         await refresh()
+        G.notifyProjectDataChanged()
       })
     }
   }, [modal, draft, selectedProject, refresh, runBusy, t, openProject])
@@ -392,6 +395,7 @@ function ProjectPanelBody(props) {
       const members = selectedProject.members.map((member) => member.path).filter((member) => !projectSamePath(member, path))
       await G.api('project.save', { mainPath: selectedProject.mainPath, revision: selectedProject.revision, name: selectedProject.name, members })
       await refresh()
+      G.notifyProjectDataChanged()
     })
   }, [selectedProject, refresh, runBusy, t])
 
@@ -401,6 +405,7 @@ function ProjectPanelBody(props) {
       const project = await G.api('project.move', { mainPath: selectedProject.mainPath, revision: selectedProject.revision, newMainPath: path })
       openProject(project !== null && project !== undefined && typeof project.mainPath === 'string' ? project.mainPath : path)
       await refresh()
+      G.notifyProjectDataChanged()
     })
   }, [selectedProject, refresh, runBusy, openProject])
 
@@ -444,6 +449,7 @@ function ProjectPanelBody(props) {
       if (projectSamePath(openProjectPath, deleteTarget.mainPath)) backToProjects()
       setDeleteTarget(null)
       await refresh()
+      G.notifyProjectDataChanged()
     })
   }, [deleteTarget, deleteWorkspaces, workspacesService, findWorkspace, openProjectPath, backToProjects, refresh, runBusy, t])
 

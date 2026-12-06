@@ -1198,6 +1198,35 @@ G.useProjectLive = function useProjectLive() {
   return { sessionsService, workspacesService, sessions, workspaces }
 }
 
+const PROJECT_SYNC_KEY = 'projectSyncAt'
+const PROJECT_SYNC_CHANNEL = 'dsh-project:projects'
+const PROJECT_SYNC_EVENT = 'dsh-project:data-changed'
+
+/** 通知同标签页实例、其它标签页和其它窗口重新读取项目列表。 */
+G.notifyProjectDataChanged = function notifyProjectDataChanged() {
+  try {
+    G.storage.set(PROJECT_SYNC_KEY, Date.now())
+  } catch {
+    /* ignore */
+  }
+  try {
+    window.dispatchEvent(new CustomEvent(PROJECT_SYNC_EVENT))
+  } catch {
+    /* ignore */
+  }
+  try {
+    if (typeof BroadcastChannel === 'function') {
+      const channel = new BroadcastChannel(PROJECT_SYNC_CHANNEL)
+      channel.postMessage('projects-changed')
+      window.setTimeout(() => {
+        try { channel.close() } catch { /* ignore */ }
+      }, 0)
+    }
+  } catch {
+    /* ignore */
+  }
+}
+
 /** 项目列表 Host 数据。 */
 G.useProjectsData = function useProjectsData() {
   const [loading, setLoading] = useState(true)
@@ -1289,6 +1318,45 @@ G.useProjectsData = function useProjectsData() {
       document.removeEventListener('visibilitychange', onVisibility)
     }
   }, [checkExternalChange])
+
+  useEffect(() => {
+    const sync = async () => {
+      try {
+        const result = await G.api('project.list', {})
+        const next = {
+          projects: Array.isArray(result?.projects) ? result.projects : [],
+          workspaces: Array.isArray(result?.workspaces) ? result.workspaces : [],
+          errors: Array.isArray(result?.errors) ? result.errors : [],
+        }
+        if (JSON.stringify(next) !== JSON.stringify(dataRef.current)) applyResult(result)
+      } catch {
+        /* 同步失败保持当前列表 */
+      }
+    }
+    let channel = null
+    let hasChannel = false
+    try {
+      if (typeof BroadcastChannel === 'function') {
+        channel = new BroadcastChannel(PROJECT_SYNC_CHANNEL)
+        hasChannel = true
+        channel.onmessage = () => { void sync() }
+      }
+    } catch {
+      channel = null
+    }
+    const onLocal = () => { void sync() }
+    const onStorage = (event) => {
+      if (hasChannel) return
+      if (event.key === G.STORAGE_PREFIX + PROJECT_SYNC_KEY) void sync()
+    }
+    window.addEventListener(PROJECT_SYNC_EVENT, onLocal)
+    window.addEventListener('storage', onStorage)
+    return () => {
+      if (channel !== null) channel.close()
+      window.removeEventListener(PROJECT_SYNC_EVENT, onLocal)
+      window.removeEventListener('storage', onStorage)
+    }
+  }, [applyResult])
 
   return { loading, projects, hostWorkspaces, errors, refresh, externalUpdate, applyExternalUpdate }
 }
@@ -1695,6 +1763,7 @@ function ProjectPanelBody(props) {
         const project = await G.api('project.create', { mainPath: path, name: draft.name })
         setModal(null)
         await refresh()
+        G.notifyProjectDataChanged()
         openProject(project?.mainPath ?? path)
       })
       return
@@ -1713,6 +1782,7 @@ function ProjectPanelBody(props) {
         })
         setModal(null)
         await refresh()
+        G.notifyProjectDataChanged()
       })
       return
     }
@@ -1732,6 +1802,7 @@ function ProjectPanelBody(props) {
         await G.api('project.save', { mainPath: selectedProject.mainPath, revision: selectedProject.revision, name: selectedProject.name, members })
         setModal(null)
         await refresh()
+        G.notifyProjectDataChanged()
       })
     }
   }, [modal, draft, selectedProject, refresh, runBusy, t, openProject])
@@ -1746,6 +1817,7 @@ function ProjectPanelBody(props) {
       const members = selectedProject.members.map((member) => member.path).filter((member) => !projectSamePath(member, path))
       await G.api('project.save', { mainPath: selectedProject.mainPath, revision: selectedProject.revision, name: selectedProject.name, members })
       await refresh()
+      G.notifyProjectDataChanged()
     })
   }, [selectedProject, refresh, runBusy, t])
 
@@ -1755,6 +1827,7 @@ function ProjectPanelBody(props) {
       const project = await G.api('project.move', { mainPath: selectedProject.mainPath, revision: selectedProject.revision, newMainPath: path })
       openProject(project !== null && project !== undefined && typeof project.mainPath === 'string' ? project.mainPath : path)
       await refresh()
+      G.notifyProjectDataChanged()
     })
   }, [selectedProject, refresh, runBusy, openProject])
 
@@ -1798,6 +1871,7 @@ function ProjectPanelBody(props) {
       if (projectSamePath(openProjectPath, deleteTarget.mainPath)) backToProjects()
       setDeleteTarget(null)
       await refresh()
+      G.notifyProjectDataChanged()
     })
   }, [deleteTarget, deleteWorkspaces, workspacesService, findWorkspace, openProjectPath, backToProjects, refresh, runBusy, t])
 
