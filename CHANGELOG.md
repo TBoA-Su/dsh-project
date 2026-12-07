@@ -2,6 +2,24 @@
 
 本项目的主要变更记录。发布流程由 release-please 维护，Release notes 从本文件对应版本段落提取。
 
+## [0.0.4](https://github.com/TBoA-Su/dsh-project/compare/v0.0.3...v0.0.4) (2026-12-07)
+
+
+### Features
+
+* **context:** 切换主工作区时迁移项目上下文 ([cf3e494](https://github.com/TBoA-Su/dsh-project/commit/cf3e4943c0aa26d3667f6bc4ba837c387560d160))
+* **context:** 可选用成员工作区可写根 ([6003c0a](https://github.com/TBoA-Su/dsh-project/commit/6003c0a0f32cbab02922b6e4a583de877174b0bd))
+* **context:** 生成主工作区项目上下文 ([d24a1ac](https://github.com/TBoA-Su/dsh-project/commit/d24a1ace2dd418bb732571cde099b58d8be35835))
+* **context:** 运行时注入项目上下文 ([e8f7505](https://github.com/TBoA-Su/dsh-project/commit/e8f750561ae1be4c91b060f7aa1ef49686eaddd0))
+* **project:** 支持从已有项目创建新项目 ([960cc17](https://github.com/TBoA-Su/dsh-project/commit/960cc17a2c4da08838e0f00cdb1da12b741eaac2))
+* **transfer:** 添加项目导入与导出 ([bb89850](https://github.com/TBoA-Su/dsh-project/commit/bb898509a89b278fe802af7e1ab4c2fd99fb709e))
+
+
+### Bug Fixes
+
+* **transfer:** 修复删除后重新导入与文件选择 ([a1e8168](https://github.com/TBoA-Su/dsh-project/commit/a1e81689968fcd9b8121d70152886a9881c97b16))
+* **ui:** 修正导入导出等操作的图标语义 ([4e0c0b7](https://github.com/TBoA-Su/dsh-project/commit/4e0c0b7f1cfb344e15437d10139fbe2e29b7b9fa))
+
 ## [0.0.3](https://github.com/TBoA-Su/dsh-project/compare/v0.0.2...v0.0.3) (2026-12-06)
 
 
