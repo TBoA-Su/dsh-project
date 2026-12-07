@@ -522,6 +522,56 @@ test('does not overwrite an existing project without consent', async () => {
   })
 })
 
+test('migrates project context when the main workspace changes', async () => {
+  await withDirs(['main', 'member'], async ([main, member]) => {
+    const ctx = createContext([main, member])
+    await createProject(ctx, { mainPath: main, name: 'Demo', autoInstructions: true })
+    await saveProject(ctx, {
+      mainPath: main,
+      revision: 1,
+      name: 'Demo',
+      members: [main, member],
+      autoInstructions: true,
+    })
+
+    const moved = await moveProject(ctx, {
+      mainPath: main,
+      revision: 2,
+      newMainPath: member,
+      autoInstructions: true,
+    })
+    assert.equal(moved.mainPath, member)
+
+    const newMarkdown = await readFile(join(member, '.dsh-project', 'PROJECT.md'), 'utf8')
+    assert.match(newMarkdown, /# Demo/)
+    const newInstructions = await readFile(join(member, 'AGENTS.local.md'), 'utf8')
+    assert.ok(newInstructions.includes('<!-- dsh-project:start -->'))
+
+    await assert.rejects(readFile(join(main, '.dsh-project', 'PROJECT.md'), 'utf8'), (error) => error.code === 'ENOENT')
+    await assert.rejects(readFile(join(main, 'AGENTS.local.md'), 'utf8'), (error) => error.code === 'ENOENT')
+  })
+})
+
+test('keeps unrelated user files when migrating context', async () => {
+  await withDirs(['main', 'member'], async ([main, member]) => {
+    const ctx = createContext([main, member])
+    await writeFile(join(main, 'AGENTS.local.md'), '# Mine\n\nkeep this\n', 'utf8')
+    await createProject(ctx, { mainPath: main, name: 'Demo', autoInstructions: true })
+    await saveProject(ctx, {
+      mainPath: main,
+      revision: 1,
+      name: 'Demo',
+      members: [main, member],
+      autoInstructions: true,
+    })
+    await moveProject(ctx, { mainPath: main, revision: 2, newMainPath: member, autoInstructions: true })
+
+    const remaining = await readFile(join(main, 'AGENTS.local.md'), 'utf8')
+    assert.ok(remaining.includes('keep this'), 'user content must survive the move')
+    assert.ok(!remaining.includes('<!-- dsh-project:start -->'))
+  })
+})
+
 test('reports invalid project files without failing the whole list', async () => {
   await withDirs(['main'], async ([main]) => {
     const ctx = createContext([main])

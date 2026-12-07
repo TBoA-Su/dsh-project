@@ -216,6 +216,32 @@ export async function removeInstructionsBlock(mainPath) {
   await writeAtomic(file, `${next}\n`)
 }
 
+/** 读取已有 PROJECT.md（用于迁移时判断是否需要保留用户可见历史）。 */
+export async function readProjectMarkdown(mainPath) {
+  try {
+    return await readFile(join(mainPath, CONTEXT_DIR, CONTEXT_FILE), 'utf8')
+  } catch (error) {
+    if (error !== null && typeof error === 'object' && error.code === 'ENOENT') return undefined
+    throw error
+  }
+}
+
+/**
+ * 迁移项目上下文到新的主工作区。
+ *
+ * PROJECT.md 的内容完全由项目数据生成，因此直接在新主工作区重建即可；
+ * 旧主工作区只清理插件生成的托管块和项目地图，不碰用户其它文件。
+ *
+ * @param project 迁移后的项目视图（mainPath 已是新主工作区）
+ * @param previousMainPath 旧主工作区路径
+ * @param options autoInstructions 是否维护 AGENTS.local.md 托管块
+ */
+export async function migrateProjectContext(project, previousMainPath, options = {}) {
+  await syncProjectContext(project, options)
+  if (previousMainPath === project.mainPath) return
+  await clearProjectContext(previousMainPath, { autoInstructions: true })
+}
+
 /** 重新生成项目上下文文件；autoInstructions 决定是否写 AGENTS.local.md 托管块。 */
 export async function syncProjectContext(project, options = {}) {
   await writeProjectMarkdown(project)

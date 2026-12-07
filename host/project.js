@@ -21,7 +21,7 @@ import { readFile, writeFile, rename, unlink, mkdir, stat } from 'node:fs/promis
 import { basename, dirname, join, isAbsolute } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { ApiError } from './util.js'
-import { syncProjectContext, clearProjectContext, renderProjectMarkdown } from './context.js'
+import { syncProjectContext, clearProjectContext, migrateProjectContext, renderProjectMarkdown } from './context.js'
 import { buildExportPayload, parseExportPayload, resolveImportedMembers, assertImportSize } from './transfer.js'
 
 const PROJECT_FILE = '.dsh-project.json'
@@ -287,6 +287,11 @@ async function readProjectFile(mainPath) {
   }
 }
 
+/** 从请求体读取 autoInstructions 开关。 */
+function contextAutoInstructions(body) {
+  return body !== null && typeof body === 'object' && body.autoInstructions === true
+}
+
 /** 项目上下文写入失败不阻断项目本身，只记录诊断。 */
 async function syncContext(project, body = {}) {
   const autoInstructions = body !== null && typeof body === 'object' && body.autoInstructions === true
@@ -496,8 +501,8 @@ export async function moveProject(ctx, body = {}) {
     }
     await writeProjectFile(to.path, payload)
     const project = normalizeProject(payload, to, listWorkspaces(ctx))
-    await syncContext(project, body)
-    await clearProjectContext(from.path, { autoInstructions: true })
+    /* 迁移：在新主工作区重建上下文，再清理旧主工作区的插件产物。 */
+    await migrateProjectContext(project, from.path, { autoInstructions: contextAutoInstructions(body) })
     try {
       await unlink(join(from.path, PROJECT_FILE))
     } catch {
