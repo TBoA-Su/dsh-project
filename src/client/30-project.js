@@ -33,6 +33,7 @@ function ProjectPanelBody(props) {
   const t = G.t
   const rightbar = props !== null && props !== undefined && props.rightbar === true
   const sessionOpen = rightbar ? 'navigate' : settings.sessionOpen === 'embed' ? 'embed' : 'navigate'
+  const autoInstructions = settings.projectAutoContext === true
   const { loading, projects, hostWorkspaces, errors, refresh, externalUpdate, applyExternalUpdate } = G.useProjectsData()
   const { sessionsService, workspacesService, sessions, workspaces, findWorkspace, sessionsOf, archivedSessionsOf } = G.useProjectWorkspaceLookup(hostWorkspaces)
 
@@ -67,6 +68,9 @@ function ProjectPanelBody(props) {
   const [deleteWorkspaces, setDeleteWorkspaces] = useState(false)
   const [archiveTarget, setArchiveTarget] = useState(null)
   const [renameTarget, setRenameTarget] = useState(null)
+  const [contextView, setContextView] = useState(null)
+  const [importDraft, setImportDraft] = useState({ text: '', error: '' })
+  const [templateDraft, setTemplateDraft] = useState({ name: '', source: '', target: '' })
   const [renameDraft, setRenameDraft] = useState('')
 
   /* 记录一次面板挂载（诊断用途，不阻塞渲染）。 */
@@ -338,7 +342,7 @@ function ProjectPanelBody(props) {
           const ensured = await G.api('workspace.ensure', { path })
           path = ensured.path
         }
-        const project = await G.api('project.create', { mainPath: path, name: draft.name })
+        const project = await G.api('project.create', { mainPath: path, name: draft.name, autoInstructions })
         setModal(null)
         await refresh()
         G.notifyProjectDataChanged()
@@ -357,6 +361,7 @@ function ProjectPanelBody(props) {
           revision: selectedProject.revision,
           name: draft.name,
           members: selectedProject.members.map((member) => member.path),
+          autoInstructions,
         })
         setModal(null)
         await refresh()
@@ -377,7 +382,7 @@ function ProjectPanelBody(props) {
         }
         const members = selectedProject.members.map((member) => member.path)
         if (!members.some((value) => projectSamePath(value, path))) members.push(path)
-        await G.api('project.save', { mainPath: selectedProject.mainPath, revision: selectedProject.revision, name: selectedProject.name, members })
+        await G.api('project.save', { mainPath: selectedProject.mainPath, revision: selectedProject.revision, name: selectedProject.name, members, autoInstructions })
         setModal(null)
         await refresh()
         G.notifyProjectDataChanged()
@@ -393,7 +398,7 @@ function ProjectPanelBody(props) {
     }
     await runBusy(async () => {
       const members = selectedProject.members.map((member) => member.path).filter((member) => !projectSamePath(member, path))
-      await G.api('project.save', { mainPath: selectedProject.mainPath, revision: selectedProject.revision, name: selectedProject.name, members })
+      await G.api('project.save', { mainPath: selectedProject.mainPath, revision: selectedProject.revision, name: selectedProject.name, members, autoInstructions })
       await refresh()
       G.notifyProjectDataChanged()
     })
@@ -402,7 +407,7 @@ function ProjectPanelBody(props) {
   const setMain = useCallback(async (path) => {
     if (selectedProject === null || projectSamePath(path, selectedProject.mainPath)) return
     await runBusy(async () => {
-      const project = await G.api('project.move', { mainPath: selectedProject.mainPath, revision: selectedProject.revision, newMainPath: path })
+      const project = await G.api('project.move', { mainPath: selectedProject.mainPath, revision: selectedProject.revision, newMainPath: path, autoInstructions })
       openProject(project !== null && project !== undefined && typeof project.mainPath === 'string' ? project.mainPath : path)
       await refresh()
       G.notifyProjectDataChanged()
@@ -530,6 +535,147 @@ function ProjectPanelBody(props) {
       G.toast(t('project.sessionRestored'))
     })
   }, [unarchiveSessionApi, runBusy, refresh, t])
+
+  const openTemplate = useCallback(() => {
+    const first = projects[0]
+    const target = hostWorkspaces[0]
+    setTemplateDraft({
+      name: first === undefined ? '' : `${first.name} 副本`,
+      source: first === undefined ? '' : first.mainPath,
+      target: target === undefined ? '' : target.path,
+    })
+    setModal({ type: 'template' })
+  }, [projects, hostWorkspaces])
+
+  const submitTemplate = useCallback(async () => {
+    if (templateDraft.source === '' || templateDraft.target === '') {
+      G.toast(t('project.templateRequired'))
+      return
+    }
+    await runBusy(async () => {
+      const project = await G.api('project.fromTemplate', {
+        sourcePath: templateDraft.source,
+        mainPath: templateDraft.target,
+        name: templateDraft.name,
+        autoInstructions,
+      })
+      setModal(null)
+      await refresh()
+      G.notifyProjectDataChanged()
+      openProject(project?.mainPath ?? templateDraft.target)
+      G.toast(t('project.templateCreated'))
+    })
+  }, [templateDraft, runBusy, t, autoInstructions, refresh, openProject])
+
+  const exportProjectFile = useCallback(async () => {
+    if (selectedProject === null) return
+    await runBusy(async () => {
+      const payload = await G.api('project.export', { mainPath: selectedProject.mainPath })
+      const json = JSON.stringify(payload, null, 2)
+      try {
+        const blob = new Blob([json], { type: 'application/json' })
+        const url = URL.createObjectURL(blob)
+        const link = document.createElement('a')
+        link.href = url
+        link.download = `${selectedProject.name || 'project'}.dsh-project.json`
+        document.body.appendChild(link)
+        link.click()
+        link.remove()
+        window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+        G.toast(t('project.exported'))
+      } catch {
+        G.toast(t('project.exportFailed'))
+      }
+    })
+  }, [selectedProject, runBusy, t])
+
+  const openImport = useCallback(() => {
+    setImportDraft({ text: '', error: '' })
+    setModal({ type: 'import' })
+  }, [])
+
+  /* DSH 没有文件选择 API，用浏览器原生 file input 读本地 JSON。 */
+  const chooseImportFile = useCallback(() => {
+    try {
+      const input = document.createElement('input')
+      input.type = 'file'
+      input.accept = '.json,application/json'
+      input.style.display = 'none'
+      input.addEventListener('change', () => {
+        const file = input.files !== null && input.files.length > 0 ? input.files[0] : null
+        input.remove()
+        if (file === null) return
+        const reader = new FileReader()
+        reader.onload = () => {
+          const text = typeof reader.result === 'string' ? reader.result : ''
+          if (text.trim() === '') {
+            setImportDraft({ text: '', error: t('project.importEmptyFile') })
+            return
+          }
+          setImportDraft({ text, error: '' })
+        }
+        reader.onerror = () => {
+          setImportDraft({ text: '', error: t('project.importReadFailed') })
+        }
+        reader.readAsText(file)
+      })
+      document.body.appendChild(input)
+      input.click()
+    } catch {
+      G.toast(t('project.chooseFileUnavailable'))
+    }
+  }, [t])
+
+  const submitImport = useCallback(async () => {
+    await runBusy(async () => {
+      let payload
+      try {
+        payload = JSON.parse(importDraft.text)
+      } catch {
+        setImportDraft((current) => ({ ...current, error: t('project.importInvalidJson') }))
+        return
+      }
+      /* 优先使用文件里记录的主工作区；只有它在本机不存在时才让用户另选。 */
+      const declaredMain = typeof payload?.project?.mainWorkspacePath === 'string' ? payload.project.mainWorkspacePath : ''
+      const declaredExists = hostWorkspaces.some((workspace) => projectSamePath(workspace.path, declaredMain))
+      const mainPath = declaredExists
+        ? declaredMain
+        : (hostWorkspaces.length > 0 ? hostWorkspaces[0].path : '')
+      let project
+      try {
+        project = await G.api('project.import', {
+          payload,
+          mainPath,
+          overwrite: false,
+          autoInstructions,
+        })
+      } catch (error) {
+        if (error !== null && typeof error === 'object' && error.code === 'project-exists') {
+          setImportDraft((current) => ({ ...current, error: t('project.importConflict') }))
+          return
+        }
+        throw error
+      }
+      setModal(null)
+      await refresh()
+      G.notifyProjectDataChanged()
+      openProject(project?.mainPath ?? mainPath)
+      G.toast(t('project.imported'))
+    })
+  }, [importDraft, hostWorkspaces, runBusy, t, autoInstructions, refresh, openProject])
+
+  const openProjectContext = useCallback(async () => {
+    if (selectedProject === null) return
+    await runBusy(async () => {
+      const context = await G.api('project.context', { mainPath: selectedProject.mainPath })
+      setContextView({
+        markdown: typeof context?.markdown === 'string' ? context.markdown : '',
+        contextPath: typeof context?.contextPath === 'string' ? context.contextPath : '',
+        instructionsPath: typeof context?.instructionsPath === 'string' ? context.instructionsPath : '',
+      })
+      setModal({ type: 'projectContext' })
+    })
+  }, [selectedProject, runBusy])
 
   const openRenameSession = useCallback((session) => {
     if (session === null || session === undefined) return
@@ -778,6 +924,18 @@ function ProjectPanelBody(props) {
               h('button', {
                 type: 'button',
                 role: 'menuitem',
+                className: 'dside-project-menu-item',
+                onClick: () => {
+                  setMenuProjectPath(null)
+                  openProject(project.mainPath)
+                  void exportProjectFile()
+                },
+              },
+              h(G.Icon, { name: 'export', size: 14 }),
+              h('span', null, t('project.export'))),
+              h('button', {
+                type: 'button',
+                role: 'menuitem',
                 className: 'dside-project-menu-item is-danger',
                 onClick: () => requestDelete(project),
               },
@@ -833,6 +991,8 @@ function ProjectPanelBody(props) {
           h('span', null, t('project.title')))),
       h('div', { className: 'dside-project-header-actions' },
         h(G.Btn, { variant: 'primary', size: 'sm', icon: 'plus', title: t('project.new'), onClick: openCreate }, t('project.new')),
+        h(G.IconBtn, { icon: 'import', title: t('project.import'), onClick: openImport }),
+        h(G.IconBtn, { icon: 'template', title: t('project.fromTemplate'), onClick: openTemplate, disabled: projects.length === 0 }),
         h(G.IconBtn, { icon: 'refresh', title: t('project.refresh'), onClick: () => void refresh() })))
     : h('div', { className: 'dside-project-header' },
       h(G.IconBtn, { icon: 'chevron-left', title: t('project.back'), onClick: backToProjects, className: 'dside-project-back' }),
@@ -843,7 +1003,7 @@ function ProjectPanelBody(props) {
         h('div', { className: 'dside-project-subtitle', title: selectedProject.mainPath }, selectedProject.mainPath)),
       h('div', { className: 'dside-project-header-actions' },
         h(G.Btn, { variant: 'primary', size: 'sm', icon: 'plus', title: t('project.newMainSession'), onClick: () => void createSession(selectedProject.mainPath) }, t('project.newMainSession')),
-        h(G.Btn, { variant: 'outline', size: 'sm', icon: 'folder', title: t('project.addWorkspace'), onClick: openAdd, disabled: busy }, t('project.addWorkspace')),
+        h(G.Btn, { variant: 'outline', size: 'sm', icon: 'add-workspace', title: t('project.addWorkspace'), onClick: openAdd, disabled: busy }, t('project.addWorkspace')),
         h(G.IconBtn, {
           icon: 'archive',
           title: t('project.archivedSessions'),
@@ -858,6 +1018,8 @@ function ProjectPanelBody(props) {
             },
           })
           : null,
+        h(G.IconBtn, { icon: 'context', title: t('project.viewContext'), onClick: () => void openProjectContext(), disabled: busy }),
+        h(G.IconBtn, { icon: 'export', title: t('project.export'), onClick: () => void exportProjectFile(), disabled: busy }),
         h(G.IconBtn, { icon: 'edit', title: t('project.rename'), onClick: openRename, disabled: busy }),
         h(G.IconBtn, { icon: 'refresh', title: t('project.refresh'), onClick: () => void refresh() })))
 
@@ -984,6 +1146,95 @@ function ProjectPanelBody(props) {
           value: draft.name,
           onChange: (value) => setDraft((current) => ({ ...current, name: value })),
         })))
+    }
+    if (modal.type === 'template') {
+      const templateOptions = projects.map((project) => ({ value: project.mainPath, label: project.name }))
+      const workspaceOptions = hostWorkspaces.map((workspace) => ({ value: workspace.path, label: workspace.title }))
+      return h(G.Modal, {
+        title: t('project.fromTemplate'),
+        onClose: () => setModal(null),
+        footer: [
+          h(G.Btn, { key: 'cancel', variant: 'ghost', onClick: () => setModal(null) }, t('common.cancel')),
+          h(G.Btn, {
+            key: 'confirm',
+            variant: 'primary',
+            disabled: busy || templateDraft.source === '' || templateDraft.target === '',
+            onClick: () => void submitTemplate(),
+          }, t('common.create')),
+        ],
+      },
+      h('p', { className: 'dside-project-modal-hint' }, t('project.fromTemplateHint')),
+      h(G.Field, { label: t('project.templateSource') },
+        h(G.Select, {
+          value: templateDraft.source,
+          options: templateOptions,
+          onChange: (value) => setTemplateDraft((current) => ({ ...current, source: value })),
+        })),
+      h(G.Field, { label: t('project.templateTarget') },
+        h(G.Select, {
+          value: templateDraft.target,
+          options: workspaceOptions,
+          onChange: (value) => setTemplateDraft((current) => ({ ...current, target: value })),
+        })),
+      h(G.Field, { label: t('project.name') },
+        h(G.TextInput, {
+          autoFocus: true,
+          maxLength: 120,
+          value: templateDraft.name,
+          onChange: (value) => setTemplateDraft((current) => ({ ...current, name: value })),
+        })))
+    }
+    if (modal.type === 'import') {
+      return h(G.Modal, {
+        title: t('project.import'),
+        wide: true,
+        onClose: () => setModal(null),
+        footer: [
+          h(G.Btn, { key: 'cancel', variant: 'ghost', onClick: () => setModal(null) }, t('common.cancel')),
+          h(G.Btn, { key: 'confirm', variant: 'primary', disabled: busy || importDraft.text.trim() === '', onClick: () => void submitImport() }, t('project.importAction')),
+        ],
+      },
+      h('p', { className: 'dside-project-modal-hint' }, t('project.importHint')),
+      h('div', { className: 'dside-import-actions' },
+        h(G.Btn, {
+          variant: 'outline',
+          size: 'sm',
+          icon: 'folder',
+          title: t('project.chooseFile'),
+          onClick: () => void chooseImportFile(),
+        }, t('project.chooseFile')),
+        h('span', { className: 'dside-import-file-hint' }, t('project.chooseFileHint'))),
+      h('textarea', {
+        className: 'dside-import-input',
+        value: importDraft.text,
+        placeholder: t('project.importPlaceholder'),
+        spellCheck: false,
+        onChange: (event) => setImportDraft({ text: event.target.value, error: '' }),
+      }),
+      importDraft.error === ''
+        ? null
+        : h('p', { className: 'dside-import-error', role: 'alert' }, importDraft.error))
+    }
+    if (modal.type === 'projectContext') {
+      const context = contextView
+      return h(G.Modal, {
+        title: t('project.viewContext'),
+        wide: true,
+        onClose: () => {
+          setModal(null)
+          setContextView(null)
+        },
+        footer: [
+          h(G.Btn, { key: 'close', variant: 'ghost', onClick: () => { setModal(null); setContextView(null) } }, t('common.close')),
+        ],
+      },
+      context === null
+        ? h(G.Empty, { icon: 'warning', title: t('project.contextUnavailable') })
+        : h('div', { className: 'dside-context-view' },
+          h('div', { className: 'dside-context-paths' },
+            h('div', { className: 'dside-context-path' }, h('span', null, t('project.contextFile')), h('code', null, context.contextPath)),
+            h('div', { className: 'dside-context-path' }, h('span', null, t('project.instructionsFile')), h('code', null, context.instructionsPath))),
+          h('pre', { className: 'dside-context-markdown' }, context.markdown)))
     }
     if (modal.type === 'archivedSessions') {
       return h(G.Modal, {

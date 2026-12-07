@@ -6,7 +6,8 @@
  *   - projectSidebar：仅右侧栏 / 右侧栏 + 左侧项目面板；
  *   - rightbarView：完整项目页 / 项目树；
  *   - sessionOpen：跳转原生会话 / 项目内嵌对话；
- *   - rememberProject：重新打开 DSH 时回到上次打开的项目。
+ *   - rememberProject：重新打开 DSH 时回到上次打开的项目；
+ *   - projectAutoContext：把项目上下文写进主工作区 AGENTS.local.md。
  */
 'use strict'
 
@@ -36,6 +37,12 @@ G.SettingsSection = function SettingsSection() {
     } catch {
       /* ignore */
     }
+  }, [])
+
+  /* 页面重载后把本地设置重新同步给 Host；Host 状态不持久化，需要客户端推动。 */
+  useEffect(() => {
+    const settings = G.readSettings()
+    void G.api('context.configure', { writableRoots: settings.projectWriteAccess === true }).catch(() => {})
   }, [])
 
   const update = (patch) => {
@@ -87,6 +94,17 @@ G.SettingsSection = function SettingsSection() {
       value: settings.rightbarView,
       options: rightbarViewOptions,
       onChange: (value) => update({ rightbarView: value }),
+    })),
+    settingsRow('settings.projectAutoContext', 'settings.projectAutoContextHint', h(G.Toggle, {
+      checked: settings.projectAutoContext === true,
+      onChange: (next) => update({ projectAutoContext: next }),
+    })),
+    settingsRow('settings.projectWriteAccess', 'settings.projectWriteAccessHint', h(G.Toggle, {
+      checked: settings.projectWriteAccess === true,
+      onChange: (next) => {
+        update({ projectWriteAccess: next })
+        void G.api('context.configure', { writableRoots: next }).catch((error) => G.toast(G.errorMessage(error)))
+      },
     })),
     settingsRow('settings.rememberProject', 'settings.rememberProjectHint', h(G.Toggle, {
       checked: settings.rememberProject === true,

@@ -21,6 +21,15 @@ import { readFile, writeFile, rename, unlink, mkdir, stat } from 'node:fs/promis
 import { basename, dirname, join, isAbsolute } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { ApiError } from './util.js'
+import {
+  syncProjectContext,
+  clearProjectContext,
+  migrateProjectContext,
+  renderProjectMarkdown,
+  readProjectMarkdown,
+  writeProjectMarkdownContent,
+} from './context.js'
+import { buildExportPayload, parseExportPayload, resolveImportedMembers, assertImportSize } from './transfer.js'
 
 const PROJECT_FILE = '.dsh-project.json'
 const PROJECT_VERSION = 1
@@ -128,7 +137,7 @@ function workspaceRef(workspace) {
 }
 
 /** 规范化比较路径：Windows 大小写不敏感；POSIX 保留大小写和反斜杠。 */
-function samePath(a, b) {
+export function samePath(a, b) {
   if (typeof a !== 'string' || typeof b !== 'string') return false
   const clean = (value) => {
     if (WINDOWS) {
@@ -225,6 +234,8 @@ function normalizeProject(parsed, mainWorkspace, workspaces) {
     mainWorkspaceId: mainWorkspace.workspaceId,
     revision: project.revision,
     members,
+    contextPath: join(mainWorkspace.path, '.dsh-project', 'PROJECT.md'),
+    instructionsPath: join(mainWorkspace.path, 'AGENTS.local.md'),
   }
 }
 
@@ -283,6 +294,141 @@ async function readProjectFile(mainPath) {
   }
 }
 
+/** 从请求体读取 autoInstructions 开关。 */
+function contextAutoInstructions(body) {
+  return body !== null && typeof body === 'object' && body.autoInstructions === true
+}
+
+/** 项目上下文写入失败不阻断项目本身，只记录诊断。 */
+async function syncContext(project, body = {}) {
+  const autoInstructions = body !== null && typeof body === 'object' && body.autoInstructions === true
+  try {
+    await syncProjectContext(project, { autoInstructions })
+  } catch (error) {
+    // 上下文文件是辅助产物；失败时保留项目数据，由客户端提示用户。
+    throw new ApiError('project-context-failed', error instanceof Error ? error.message : String(error), 500)
+  }
+}
+
+/** 导出项目（只返回数据，不写文件）。 */
+export async function exportProject(ctx, body = {}) {
+  const workspaces = listWorkspaces(ctx)
+  const mainWorkspace = requireWorkspace(workspaces, body.mainPath, 'mainPath')
+  const existing = await readProjectFile(mainWorkspace.path)
+  if (existing === undefined) throw new ApiError('project-unknown', 'Project file does not exist', 404)
+  const project = normalizeProject(existing, mainWorkspace, workspaces)
+  const projectMap = await readProjectMarkdown(mainWorkspace.path)
+  const payload = buildExportPayload(project, {
+    projectMap,
+    autoInstructions: contextAutoInstructions(body),
+  })
+  assertImportSize(Buffer.byteLength(JSON.stringify(payload)))
+  return payload
+}
+
+/** 导入项目：在目标主工作区创建项目文件，成员必须能解析到本机工作区。 */
+export async function importProject(ctx, body = {}) {
+  return serializeMutation(async () => {
+    const parsed = parseExportPayload(body?.payload)
+    const workspaces = listWorkspaces(ctx)
+    const remap = body !== null && typeof body.remap === 'object' && body.remap !== null ? body.remap : {}
+    const { members, missing } = resolveImportedMembers(parsed.members, workspaces, remap)
+    if (missing.length > 0) {
+      throw new ApiError('import-unresolved', `Some members are not registered workspaces: ${missing.map((entry) => entry.path).join(', ')}`, 409)
+    }
+    const targetPath = typeof body.mainPath === 'string' && body.mainPath !== ''
+      ? body.mainPath
+      : parsed.mainWorkspacePath
+    const mainWorkspace = requireWorkspace(workspaces, targetPath, 'mainPath')
+    /* 显式指定的新主工作区可能不在原成员里：把它加入成员，而不是拒绝导入。 */
+    const importMembers = members.some((workspace) => samePath(workspace.path, mainWorkspace.path))
+      ? members
+      : [mainWorkspace, ...members]
+    assertMemberLimit(importMembers)
+    const existing = await readProjectFile(mainWorkspace.path)
+    if (existing !== undefined && body.overwrite !== true) {
+      throw new ApiError('project-exists', 'Target workspace already has a project file', 409)
+    }
+    const now = new Date().toISOString()
+    const payload = {
+      version: PROJECT_VERSION,
+      revision: 1,
+      name: projectName(parsed.name, basename(mainWorkspace.path)),
+      mainWorkspaceId: mainWorkspace.workspaceId,
+      mainWorkspacePath: mainWorkspace.path,
+      members: importMembers.map(workspaceRef),
+      createdAt: now,
+      updatedAt: now,
+    }
+    await writeProjectFile(mainWorkspace.path, payload)
+    const project = normalizeProject(payload, mainWorkspace, listWorkspaces(ctx))
+    /* 导入时优先恢复导出里的项目地图，再按当前数据重建，保证路径是本机的。 */
+    if (typeof parsed.context?.projectMap === 'string' && parsed.context.projectMap !== '') {
+      await writeProjectMarkdownContent(mainWorkspace.path, renderProjectMarkdown(project))
+    }
+    await syncContext(project, { ...body, autoInstructions: parsed.context?.autoInstructions === true || contextAutoInstructions(body) })
+    return project
+  })
+}
+
+/**
+ * 把现有项目作为模板创建新项目。
+ *
+ * 与导入不同：成员来自本机已注册工作区，只复制项目名和成员集合，
+ * 不复制任何项目文件内容，也不会覆盖已有项目。
+ */
+export async function createProjectFromTemplate(ctx, body = {}) {
+  return serializeMutation(async () => {
+    const workspaces = listWorkspaces(ctx)
+    const source = requireWorkspace(workspaces, body.sourcePath, 'sourcePath')
+    const existing = await readProjectFile(source.path)
+    if (existing === undefined) throw new ApiError('project-unknown', 'Template project does not exist', 404)
+    const template = normalizeProject(existing, source, workspaces)
+    const target = requireWorkspace(workspaces, body.mainPath, 'mainPath')
+    if (await readProjectFile(target.path) !== undefined) {
+      throw new ApiError('project-exists', 'Target workspace already has a project file', 409)
+    }
+    const memberRefs = []
+    const requested = Array.isArray(body.members) ? body.members : template.members.map((member) => member.path)
+    for (const path of requested) {
+      const workspace = requireWorkspace(workspaces, path, 'members[]')
+      if (!memberRefs.some((member) => samePath(member.path, workspace.path))) memberRefs.push(workspaceRef(workspace))
+    }
+    if (!memberRefs.some((member) => samePath(member.path, target.path))) memberRefs.unshift(workspaceRef(target))
+    assertMemberLimit(memberRefs)
+    const now = new Date().toISOString()
+    const payload = {
+      version: PROJECT_VERSION,
+      revision: 1,
+      name: projectName(body.name, template.name),
+      mainWorkspaceId: target.workspaceId,
+      mainWorkspacePath: target.path,
+      members: memberRefs,
+      createdAt: now,
+      updatedAt: now,
+    }
+    await writeProjectFile(target.path, payload)
+    const project = normalizeProject(payload, target, listWorkspaces(ctx))
+    await syncContext(project, body)
+    return project
+  })
+}
+
+/** 读取一个项目的上下文视图（只读，不写文件）。 */
+export async function readProjectContext(ctx, body = {}) {
+  const workspaces = listWorkspaces(ctx)
+  const mainWorkspace = requireWorkspace(workspaces, body.mainPath, 'mainPath')
+  const existing = await readProjectFile(mainWorkspace.path)
+  if (existing === undefined) throw new ApiError('project-unknown', 'Project file does not exist', 404)
+  const project = normalizeProject(existing, mainWorkspace, workspaces)
+  return {
+    project,
+    markdown: renderProjectMarkdown(project),
+    contextPath: project.contextPath,
+    instructionsPath: project.instructionsPath,
+  }
+}
+
 /** 新建项目（主工作区必须已注册）。 */
 export async function createProject(ctx, body = {}) {
   return serializeMutation(async () => {
@@ -305,7 +451,9 @@ export async function createProject(ctx, body = {}) {
       updatedAt: now,
     }
     await writeProjectFile(mainWorkspace.path, payload)
-    return normalizeProject(payload, mainWorkspace, listWorkspaces(ctx))
+    const project = normalizeProject(payload, mainWorkspace, listWorkspaces(ctx))
+    await syncContext(project, body)
+    return project
   })
 }
 
@@ -344,7 +492,9 @@ export async function saveProject(ctx, body = {}) {
       updatedAt: new Date().toISOString(),
     }
     await writeProjectFile(mainWorkspace.path, payload)
-    return normalizeProject(payload, mainWorkspace, listWorkspaces(ctx))
+    const project = normalizeProject(payload, mainWorkspace, listWorkspaces(ctx))
+    await syncContext(project, body)
+    return project
   })
 }
 
@@ -368,6 +518,7 @@ export async function deleteProject(ctx, body = {}) {
       }
       throw new ApiError('project-delete-failed', error instanceof Error ? error.message : String(error), 500)
     }
+    await clearProjectContext(mainWorkspace.path, { autoInstructions: true })
     return { deleted: true, mainPath: mainWorkspace.path }
   })
 }
@@ -409,12 +560,15 @@ export async function moveProject(ctx, body = {}) {
       updatedAt: new Date().toISOString(),
     }
     await writeProjectFile(to.path, payload)
+    const project = normalizeProject(payload, to, listWorkspaces(ctx))
+    /* 迁移：在新主工作区重建上下文，再清理旧主工作区的插件产物。 */
+    await migrateProjectContext(project, from.path, { autoInstructions: contextAutoInstructions(body) })
     try {
       await unlink(join(from.path, PROJECT_FILE))
     } catch {
       /* 旧文件已不存在，视为成功 */
     }
-    return normalizeProject(payload, to, listWorkspaces(ctx))
+    return project
   })
 }
 

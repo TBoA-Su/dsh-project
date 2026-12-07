@@ -13,17 +13,43 @@ import {
   deleteProject,
   ensureWorkspace,
   moveProject,
+  readProjectContext,
+  exportProject,
+  importProject,
+  createProjectFromTemplate,
 } from './project.js'
 import { diagAppend, diagnosticsPath } from './diagnostics.js'
+import { refreshProjectCache, setWritableRootsEnabled, isWritableRootsEnabled } from './context.js'
+
+async function mutate(ctx, operation) {
+  const value = await operation()
+  refreshProjectCache((await listProjects(ctx)).projects)
+  return value
+}
+
+async function listAndCache(ctx) {
+  const result = await listProjects(ctx)
+  refreshProjectCache(result.projects)
+  return result
+}
 
 const ROUTES = {
-  'project.list': (ctx) => listProjects(ctx),
-  'project.create': (ctx, body) => createProject(ctx, body),
-  'project.save': (ctx, body) => saveProject(ctx, body),
-  'project.delete': (ctx, body) => deleteProject(ctx, body),
-  'project.move': (ctx, body) => moveProject(ctx, body),
+  'project.list': (ctx) => listAndCache(ctx),
+  'project.create': (ctx, body) => mutate(ctx, () => createProject(ctx, body)),
+  'project.save': (ctx, body) => mutate(ctx, () => saveProject(ctx, body)),
+  'project.delete': (ctx, body) => mutate(ctx, () => deleteProject(ctx, body)),
+  'project.move': (ctx, body) => mutate(ctx, () => moveProject(ctx, body)),
+  'project.context': (ctx, body) => readProjectContext(ctx, body),
+  'project.export': (ctx, body) => exportProject(ctx, body),
+  'project.import': (ctx, body) => mutate(ctx, () => importProject(ctx, body)),
+  'project.fromTemplate': (ctx, body) => mutate(ctx, () => createProjectFromTemplate(ctx, body)),
   'workspace.list': (ctx) => ({ workspaces: listWorkspaces(ctx) }),
   'workspace.ensure': (ctx, body) => ensureWorkspace(ctx, body),
+  'context.settings': () => ({ writableRoots: isWritableRootsEnabled() }),
+  'context.configure': (ctx, body) => {
+    setWritableRootsEnabled(body?.writableRoots === true)
+    return { writableRoots: isWritableRootsEnabled() }
+  },
   'diag.log': (ctx, body) => diagAppend(body?.kind, body?.message, body?.data),
   'diag.path': () => ({ path: diagnosticsPath() }),
 }
@@ -31,7 +57,8 @@ const ROUTES = {
 async function dispatch(ctx, handler, request) {
   try {
     const body = await readJsonBody(request)
-    return jsonValue(await handler(ctx, body))
+    const value = await handler(ctx, body)
+    return jsonValue(value)
   } catch (error) {
     return jsonError(error)
   }

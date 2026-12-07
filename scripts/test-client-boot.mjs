@@ -398,5 +398,27 @@ check('project mutations notify other views and windows', () => {
   assert(bundle.includes('PROJECT_SYNC_CHANNEL'), 'project sync channel missing')
   assert(bundle.includes('BroadcastChannel'), 'cross-window sync missing')
 })
+check('project context viewer and auto context setting are wired', () => {
+  assert(bundle.includes("project.context"), 'project context API usage missing')
+  assert(bundle.includes('projectAutoContext'), 'auto context setting missing')
+  assert(String(G.CSS ?? '').includes('.dside-context-markdown'), 'context viewer style missing')
+  assert(G.t('project.viewContext') !== 'project.viewContext', 'context viewer locale missing')
+})
+check('main sessions can request member write access', () => {
+  assert(bundle.includes('context.configure'), 'write access API usage missing')
+  assert(bundle.includes('projectWriteAccess'), 'write access setting missing')
+  assert(G.t('settings.projectWriteAccess') !== 'settings.projectWriteAccess', 'write access locale missing')
+})
+check('project transfer UI is wired', () => {
+  assert(bundle.includes("project.export"), 'export API usage missing')
+  assert(bundle.includes("project.import"), 'import API usage missing')
+  assert(String(G.CSS ?? '').includes('.dside-import-input'), 'import textarea style missing')
+  assert(G.t('project.export') !== 'project.export', 'export locale missing')
+  assert(G.t('project.importAction') !== 'project.importAction', 'import locale missing')
+})
+check('project template creation is wired', () => {
+  assert(bundle.includes('project.fromTemplate'), 'template API usage missing')
+  assert(G.t('project.fromTemplate') !== 'project.fromTemplate', 'template locale missing')
+})
 console.log(`\n${checks} checks passed, ${failures} failed`)
 if (failures > 0) process.exit(1)
