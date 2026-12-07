@@ -416,5 +416,9 @@ check('project transfer UI is wired', () => {
   assert(G.t('project.export') !== 'project.export', 'export locale missing')
   assert(G.t('project.importAction') !== 'project.importAction', 'import locale missing')
 })
+check('project template creation is wired', () => {
+  assert(bundle.includes('project.fromTemplate'), 'template API usage missing')
+  assert(G.t('project.fromTemplate') !== 'project.fromTemplate', 'template locale missing')
+})
 console.log(`\n${checks} checks passed, ${failures} failed`)
 if (failures > 0) process.exit(1)

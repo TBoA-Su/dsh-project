@@ -354,6 +354,49 @@ export async function importProject(ctx, body = {}) {
   })
 }
 
+/**
+ * 把现有项目作为模板创建新项目。
+ *
+ * 与导入不同：成员来自本机已注册工作区，只复制项目名和成员集合，
+ * 不复制任何项目文件内容，也不会覆盖已有项目。
+ */
+export async function createProjectFromTemplate(ctx, body = {}) {
+  return serializeMutation(async () => {
+    const workspaces = listWorkspaces(ctx)
+    const source = requireWorkspace(workspaces, body.sourcePath, 'sourcePath')
+    const existing = await readProjectFile(source.path)
+    if (existing === undefined) throw new ApiError('project-unknown', 'Template project does not exist', 404)
+    const template = normalizeProject(existing, source, workspaces)
+    const target = requireWorkspace(workspaces, body.mainPath, 'mainPath')
+    if (await readProjectFile(target.path) !== undefined) {
+      throw new ApiError('project-exists', 'Target workspace already has a project file', 409)
+    }
+    const memberRefs = []
+    const requested = Array.isArray(body.members) ? body.members : template.members.map((member) => member.path)
+    for (const path of requested) {
+      const workspace = requireWorkspace(workspaces, path, 'members[]')
+      if (!memberRefs.some((member) => samePath(member.path, workspace.path))) memberRefs.push(workspaceRef(workspace))
+    }
+    if (!memberRefs.some((member) => samePath(member.path, target.path))) memberRefs.unshift(workspaceRef(target))
+    assertMemberLimit(memberRefs)
+    const now = new Date().toISOString()
+    const payload = {
+      version: PROJECT_VERSION,
+      revision: 1,
+      name: projectName(body.name, template.name),
+      mainWorkspaceId: target.workspaceId,
+      mainWorkspacePath: target.path,
+      members: memberRefs,
+      createdAt: now,
+      updatedAt: now,
+    }
+    await writeProjectFile(target.path, payload)
+    const project = normalizeProject(payload, target, listWorkspaces(ctx))
+    await syncContext(project, body)
+    return project
+  })
+}
+
 /** 读取一个项目的上下文视图（只读，不写文件）。 */
 export async function readProjectContext(ctx, body = {}) {
   const workspaces = listWorkspaces(ctx)

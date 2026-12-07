@@ -19,6 +19,7 @@ import {
   readProjectContext,
   exportProject,
   importProject,
+  createProjectFromTemplate,
 } from '../host/project.js'
 import {
   applySessionContext,
@@ -569,6 +570,33 @@ test('keeps unrelated user files when migrating context', async () => {
     const remaining = await readFile(join(main, 'AGENTS.local.md'), 'utf8')
     assert.ok(remaining.includes('keep this'), 'user content must survive the move')
     assert.ok(!remaining.includes('<!-- dsh-project:start -->'))
+  })
+})
+
+test('creates a project from another project as a template', async () => {
+  await withDirs(['source', 'member', 'target'], async ([source, member, target]) => {
+    const ctx = createContext([source, member, target])
+    await createProject(ctx, { mainPath: source, name: 'Blueprint' })
+    await saveProject(ctx, { mainPath: source, revision: 1, name: 'Blueprint', members: [source, member] })
+
+    const created = await createProjectFromTemplate(ctx, {
+      sourcePath: source,
+      mainPath: target,
+      name: 'Copy',
+    })
+    assert.equal(created.name, 'Copy')
+    assert.equal(created.mainPath, target)
+    assert.ok(created.members.some((entry) => entry.path === member))
+    assert.ok(created.members.some((entry) => entry.path === target))
+    assert.equal(created.revision, 1)
+
+    const sourceFile = JSON.parse(await readFile(join(source, '.dsh-project.json'), 'utf8'))
+    assert.equal(sourceFile.name, 'Blueprint', 'template source must stay unchanged')
+
+    await assert.rejects(
+      createProjectFromTemplate(ctx, { sourcePath: source, mainPath: target }),
+      (error) => error.code === 'project-exists',
+    )
   })
 })
 

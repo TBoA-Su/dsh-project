@@ -70,6 +70,7 @@ function ProjectPanelBody(props) {
   const [renameTarget, setRenameTarget] = useState(null)
   const [contextView, setContextView] = useState(null)
   const [importDraft, setImportDraft] = useState({ text: '', error: '' })
+  const [templateDraft, setTemplateDraft] = useState({ name: '', source: '', target: '' })
   const [renameDraft, setRenameDraft] = useState('')
 
   /* 记录一次面板挂载（诊断用途，不阻塞渲染）。 */
@@ -535,6 +536,37 @@ function ProjectPanelBody(props) {
     })
   }, [unarchiveSessionApi, runBusy, refresh, t])
 
+  const openTemplate = useCallback(() => {
+    const first = projects[0]
+    const target = hostWorkspaces[0]
+    setTemplateDraft({
+      name: first === undefined ? '' : `${first.name} 副本`,
+      source: first === undefined ? '' : first.mainPath,
+      target: target === undefined ? '' : target.path,
+    })
+    setModal({ type: 'template' })
+  }, [projects, hostWorkspaces])
+
+  const submitTemplate = useCallback(async () => {
+    if (templateDraft.source === '' || templateDraft.target === '') {
+      G.toast(t('project.templateRequired'))
+      return
+    }
+    await runBusy(async () => {
+      const project = await G.api('project.fromTemplate', {
+        sourcePath: templateDraft.source,
+        mainPath: templateDraft.target,
+        name: templateDraft.name,
+        autoInstructions,
+      })
+      setModal(null)
+      await refresh()
+      G.notifyProjectDataChanged()
+      openProject(project?.mainPath ?? templateDraft.target)
+      G.toast(t('project.templateCreated'))
+    })
+  }, [templateDraft, runBusy, t, autoInstructions, refresh, openProject])
+
   const exportProjectFile = useCallback(async () => {
     if (selectedProject === null) return
     await runBusy(async () => {
@@ -914,6 +946,7 @@ function ProjectPanelBody(props) {
       h('div', { className: 'dside-project-header-actions' },
         h(G.Btn, { variant: 'primary', size: 'sm', icon: 'plus', title: t('project.new'), onClick: openCreate }, t('project.new')),
         h(G.IconBtn, { icon: 'archive', title: t('project.import'), onClick: openImport }),
+        h(G.IconBtn, { icon: 'folder', title: t('project.fromTemplate'), onClick: openTemplate, disabled: projects.length === 0 }),
         h(G.IconBtn, { icon: 'refresh', title: t('project.refresh'), onClick: () => void refresh() })))
     : h('div', { className: 'dside-project-header' },
       h(G.IconBtn, { icon: 'chevron-left', title: t('project.back'), onClick: backToProjects, className: 'dside-project-back' }),
@@ -1066,6 +1099,43 @@ function ProjectPanelBody(props) {
           maxLength: 120,
           value: draft.name,
           onChange: (value) => setDraft((current) => ({ ...current, name: value })),
+        })))
+    }
+    if (modal.type === 'template') {
+      const templateOptions = projects.map((project) => ({ value: project.mainPath, label: project.name }))
+      const workspaceOptions = hostWorkspaces.map((workspace) => ({ value: workspace.path, label: workspace.title }))
+      return h(G.Modal, {
+        title: t('project.fromTemplate'),
+        onClose: () => setModal(null),
+        footer: [
+          h(G.Btn, { key: 'cancel', variant: 'ghost', onClick: () => setModal(null) }, t('common.cancel')),
+          h(G.Btn, {
+            key: 'confirm',
+            variant: 'primary',
+            disabled: busy || templateDraft.source === '' || templateDraft.target === '',
+            onClick: () => void submitTemplate(),
+          }, t('common.create')),
+        ],
+      },
+      h('p', { className: 'dside-project-modal-hint' }, t('project.fromTemplateHint')),
+      h(G.Field, { label: t('project.templateSource') },
+        h(G.Select, {
+          value: templateDraft.source,
+          options: templateOptions,
+          onChange: (value) => setTemplateDraft((current) => ({ ...current, source: value })),
+        })),
+      h(G.Field, { label: t('project.templateTarget') },
+        h(G.Select, {
+          value: templateDraft.target,
+          options: workspaceOptions,
+          onChange: (value) => setTemplateDraft((current) => ({ ...current, target: value })),
+        })),
+      h(G.Field, { label: t('project.name') },
+        h(G.TextInput, {
+          autoFocus: true,
+          maxLength: 120,
+          value: templateDraft.name,
+          onChange: (value) => setTemplateDraft((current) => ({ ...current, name: value })),
         })))
     }
     if (modal.type === 'import') {
