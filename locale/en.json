@@ -148,5 +148,11 @@
   "project.rightbarEmpty": "No projects yet",
   "project.rightbarEmptyHint": "Create or import a project in the project panel.",
   "project.manage": "Manage projects",
-  "project.rightbarCrash": "Right sidebar project pane failed to render"
+  "project.rightbarCrash": "Right sidebar project pane failed to render",
+  "project.chooseFile": "Choose JSON file",
+  "project.chooseFileHint": "You can also paste the file contents below.",
+  "project.chooseFileUnavailable": "This environment cannot open a file picker; paste the contents instead",
+  "project.importEmptyFile": "The file is empty",
+  "project.importReadFailed": "Could not read the file",
+  "project.importConflict": "That main workspace already has a project; remove it or pick another main workspace"
 }

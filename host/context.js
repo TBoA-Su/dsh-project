@@ -160,6 +160,14 @@ async function writeAtomic(file, content) {
   }
 }
 
+/** 直接写入给定的项目地图内容（导入恢复时使用）。 */
+export async function writeProjectMarkdownContent(mainPath, content) {
+  if (Buffer.byteLength(content) > MAX_PROJECT_MD_BYTES) {
+    throw new Error(`PROJECT.md is too large (max ${MAX_PROJECT_MD_BYTES} bytes)`)
+  }
+  await writeAtomic(join(mainPath, CONTEXT_DIR, CONTEXT_FILE), content)
+}
+
 /** 写 `.dsh-project/PROJECT.md`。 */
 export async function writeProjectMarkdown(project) {
   const content = renderProjectMarkdown(project)

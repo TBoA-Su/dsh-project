@@ -479,6 +479,43 @@ test('exports and re-imports a project', async () => {
   })
 })
 
+test('exports and restores project context with the project', async () => {
+  await withDirs(['main', 'member'], async ([main, member]) => {
+    const ctx = createContext([main, member])
+    await createProject(ctx, { mainPath: main, name: 'Demo', autoInstructions: true })
+    await saveProject(ctx, { mainPath: main, revision: 1, name: 'Demo', members: [main, member], autoInstructions: true })
+
+    const payload = await exportProject(ctx, { mainPath: main, autoInstructions: true })
+    assert.ok(typeof payload.context.projectMap === 'string', 'export must include the project map')
+    assert.equal(payload.context.autoInstructions, true)
+
+    await deleteProject(ctx, { mainPath: main, revision: 2 })
+    const imported = await importProject(ctx, { payload, mainPath: main, autoInstructions: true })
+    assert.equal(imported.name, 'Demo')
+
+    const markdown = await readFile(join(main, '.dsh-project', 'PROJECT.md'), 'utf8')
+    assert.ok(markdown.includes('# Demo'))
+    const instructions = await readFile(join(main, 'AGENTS.local.md'), 'utf8')
+    assert.ok(instructions.includes('<!-- dsh-project:start -->'))
+  })
+})
+
+test('re-importing into the original main workspace succeeds after delete', async () => {
+  await withDirs(['other', 'mine'], async ([other, mine]) => {
+    const ctx = createContext([other, mine])
+    await createProject(ctx, { mainPath: other, name: 'Other' })
+    await createProject(ctx, { mainPath: mine, name: 'Mine' })
+    const listed = await listProjects(ctx)
+    const mineProject = listed.projects.find((project) => project.name === 'Mine')
+    const payload = await exportProject(ctx, { mainPath: mine })
+    await deleteProject(ctx, { mainPath: mine, revision: mineProject.revision })
+
+    const imported = await importProject(ctx, { payload, mainPath: payload.project.mainWorkspacePath })
+    assert.equal(imported.name, 'Mine')
+    assert.equal(imported.mainPath, mine)
+  })
+})
+
 test('rejects imports whose members are not registered', async () => {
   await withDirs(['main'], async ([main]) => {
     const ctx = createContext([main])

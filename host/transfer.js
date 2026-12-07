@@ -65,11 +65,17 @@ export function parseExportPayload(raw) {
     mainWorkspacePath: mainPath !== '' ? mainPath : members[0].path,
     members,
     exportedAt: typeof raw.exportedAt === 'string' ? raw.exportedAt : '',
+    context: raw.context !== null && typeof raw.context === 'object' && !Array.isArray(raw.context)
+      ? {
+        projectMap: typeof raw.context.projectMap === 'string' ? raw.context.projectMap : null,
+        autoInstructions: raw.context.autoInstructions === true,
+      }
+      : { projectMap: null, autoInstructions: false },
   }
 }
 
 /** 生成导出载荷（不写文件；由路由返回给客户端下载）。 */
-export function buildExportPayload(project) {
+export function buildExportPayload(project, options = {}) {
   return {
     format: EXPORT_FORMAT,
     formatVersion: EXPORT_FORMAT_VERSION,
@@ -81,6 +87,11 @@ export function buildExportPayload(project) {
         workspaceId: member.workspaceId ?? '',
         path: member.path,
       })),
+    },
+    /* 上下文目录是生成物，导出时一并带上，导入时可原样恢复。 */
+    context: {
+      projectMap: options.projectMap ?? null,
+      autoInstructions: options.autoInstructions === true,
     },
   }
 }

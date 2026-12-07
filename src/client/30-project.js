@@ -594,6 +594,38 @@ function ProjectPanelBody(props) {
     setModal({ type: 'import' })
   }, [])
 
+  /* DSH 没有文件选择 API，用浏览器原生 file input 读本地 JSON。 */
+  const chooseImportFile = useCallback(() => {
+    try {
+      const input = document.createElement('input')
+      input.type = 'file'
+      input.accept = '.json,application/json'
+      input.style.display = 'none'
+      input.addEventListener('change', () => {
+        const file = input.files !== null && input.files.length > 0 ? input.files[0] : null
+        input.remove()
+        if (file === null) return
+        const reader = new FileReader()
+        reader.onload = () => {
+          const text = typeof reader.result === 'string' ? reader.result : ''
+          if (text.trim() === '') {
+            setImportDraft({ text: '', error: t('project.importEmptyFile') })
+            return
+          }
+          setImportDraft({ text, error: '' })
+        }
+        reader.onerror = () => {
+          setImportDraft({ text: '', error: t('project.importReadFailed') })
+        }
+        reader.readAsText(file)
+      })
+      document.body.appendChild(input)
+      input.click()
+    } catch {
+      G.toast(t('project.chooseFileUnavailable'))
+    }
+  }, [t])
+
   const submitImport = useCallback(async () => {
     await runBusy(async () => {
       let payload
@@ -603,17 +635,31 @@ function ProjectPanelBody(props) {
         setImportDraft((current) => ({ ...current, error: t('project.importInvalidJson') }))
         return
       }
-      const workspace = hostWorkspaces.length > 0 ? hostWorkspaces[0] : undefined
-      const project = await G.api('project.import', {
-        payload,
-        mainPath: workspace?.path,
-        overwrite: false,
-        autoInstructions,
-      })
+      /* 优先使用文件里记录的主工作区；只有它在本机不存在时才让用户另选。 */
+      const declaredMain = typeof payload?.project?.mainWorkspacePath === 'string' ? payload.project.mainWorkspacePath : ''
+      const declaredExists = hostWorkspaces.some((workspace) => projectSamePath(workspace.path, declaredMain))
+      const mainPath = declaredExists
+        ? declaredMain
+        : (hostWorkspaces.length > 0 ? hostWorkspaces[0].path : '')
+      let project
+      try {
+        project = await G.api('project.import', {
+          payload,
+          mainPath,
+          overwrite: false,
+          autoInstructions,
+        })
+      } catch (error) {
+        if (error !== null && typeof error === 'object' && error.code === 'project-exists') {
+          setImportDraft((current) => ({ ...current, error: t('project.importConflict') }))
+          return
+        }
+        throw error
+      }
       setModal(null)
       await refresh()
       G.notifyProjectDataChanged()
-      openProject(project?.mainPath ?? '')
+      openProject(project?.mainPath ?? mainPath)
       G.toast(t('project.imported'))
     })
   }, [importDraft, hostWorkspaces, runBusy, t, autoInstructions, refresh, openProject])
@@ -1149,6 +1195,15 @@ function ProjectPanelBody(props) {
         ],
       },
       h('p', { className: 'dside-project-modal-hint' }, t('project.importHint')),
+      h('div', { className: 'dside-import-actions' },
+        h(G.Btn, {
+          variant: 'outline',
+          size: 'sm',
+          icon: 'folder',
+          title: t('project.chooseFile'),
+          onClick: () => void chooseImportFile(),
+        }, t('project.chooseFile')),
+        h('span', { className: 'dside-import-file-hint' }, t('project.chooseFileHint'))),
       h('textarea', {
         className: 'dside-import-input',
         value: importDraft.text,

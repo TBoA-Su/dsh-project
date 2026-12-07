@@ -148,5 +148,11 @@
   "project.rightbarEmpty": "还没有项目",
   "project.rightbarEmptyHint": "到项目面板新建或导入项目。",
   "project.manage": "管理项目",
-  "project.rightbarCrash": "右侧栏项目面板渲染失败"
+  "project.rightbarCrash": "右侧栏项目面板渲染失败",
+  "project.chooseFile": "选择 JSON 文件",
+  "project.chooseFileHint": "也可以直接把文件内容粘贴到下方。",
+  "project.chooseFileUnavailable": "当前环境不支持选择文件，请粘贴内容",
+  "project.importEmptyFile": "文件内容为空",
+  "project.importReadFailed": "读取文件失败",
+  "project.importConflict": "该主工作区已有项目，请先删除或换一个主工作区"
 }

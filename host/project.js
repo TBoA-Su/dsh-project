@@ -21,7 +21,14 @@ import { readFile, writeFile, rename, unlink, mkdir, stat } from 'node:fs/promis
 import { basename, dirname, join, isAbsolute } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { ApiError } from './util.js'
-import { syncProjectContext, clearProjectContext, migrateProjectContext, renderProjectMarkdown } from './context.js'
+import {
+  syncProjectContext,
+  clearProjectContext,
+  migrateProjectContext,
+  renderProjectMarkdown,
+  readProjectMarkdown,
+  writeProjectMarkdownContent,
+} from './context.js'
 import { buildExportPayload, parseExportPayload, resolveImportedMembers, assertImportSize } from './transfer.js'
 
 const PROJECT_FILE = '.dsh-project.json'
@@ -310,7 +317,11 @@ export async function exportProject(ctx, body = {}) {
   const existing = await readProjectFile(mainWorkspace.path)
   if (existing === undefined) throw new ApiError('project-unknown', 'Project file does not exist', 404)
   const project = normalizeProject(existing, mainWorkspace, workspaces)
-  const payload = buildExportPayload(project)
+  const projectMap = await readProjectMarkdown(mainWorkspace.path)
+  const payload = buildExportPayload(project, {
+    projectMap,
+    autoInstructions: contextAutoInstructions(body),
+  })
   assertImportSize(Buffer.byteLength(JSON.stringify(payload)))
   return payload
 }
@@ -325,7 +336,9 @@ export async function importProject(ctx, body = {}) {
     if (missing.length > 0) {
       throw new ApiError('import-unresolved', `Some members are not registered workspaces: ${missing.map((entry) => entry.path).join(', ')}`, 409)
     }
-    const targetPath = typeof body.mainPath === 'string' && body.mainPath !== '' ? body.mainPath : parsed.mainWorkspacePath
+    const targetPath = typeof body.mainPath === 'string' && body.mainPath !== ''
+      ? body.mainPath
+      : parsed.mainWorkspacePath
     const mainWorkspace = requireWorkspace(workspaces, targetPath, 'mainPath')
     /* 显式指定的新主工作区可能不在原成员里：把它加入成员，而不是拒绝导入。 */
     const importMembers = members.some((workspace) => samePath(workspace.path, mainWorkspace.path))
@@ -349,7 +362,11 @@ export async function importProject(ctx, body = {}) {
     }
     await writeProjectFile(mainWorkspace.path, payload)
     const project = normalizeProject(payload, mainWorkspace, listWorkspaces(ctx))
-    await syncContext(project, body)
+    /* 导入时优先恢复导出里的项目地图，再按当前数据重建，保证路径是本机的。 */
+    if (typeof parsed.context?.projectMap === 'string' && parsed.context.projectMap !== '') {
+      await writeProjectMarkdownContent(mainWorkspace.path, renderProjectMarkdown(project))
+    }
+    await syncContext(project, { ...body, autoInstructions: parsed.context?.autoInstructions === true || contextAutoInstructions(body) })
     return project
   })
 }
