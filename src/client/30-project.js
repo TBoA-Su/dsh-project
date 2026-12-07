@@ -885,7 +885,7 @@ function ProjectPanelBody(props) {
                   void exportProjectFile()
                 },
               },
-              h(G.Icon, { name: 'external', size: 14 }),
+              h(G.Icon, { name: 'export', size: 14 }),
               h('span', null, t('project.export'))),
               h('button', {
                 type: 'button',
@@ -945,8 +945,8 @@ function ProjectPanelBody(props) {
           h('span', null, t('project.title')))),
       h('div', { className: 'dside-project-header-actions' },
         h(G.Btn, { variant: 'primary', size: 'sm', icon: 'plus', title: t('project.new'), onClick: openCreate }, t('project.new')),
-        h(G.IconBtn, { icon: 'archive', title: t('project.import'), onClick: openImport }),
-        h(G.IconBtn, { icon: 'folder', title: t('project.fromTemplate'), onClick: openTemplate, disabled: projects.length === 0 }),
+        h(G.IconBtn, { icon: 'import', title: t('project.import'), onClick: openImport }),
+        h(G.IconBtn, { icon: 'template', title: t('project.fromTemplate'), onClick: openTemplate, disabled: projects.length === 0 }),
         h(G.IconBtn, { icon: 'refresh', title: t('project.refresh'), onClick: () => void refresh() })))
     : h('div', { className: 'dside-project-header' },
       h(G.IconBtn, { icon: 'chevron-left', title: t('project.back'), onClick: backToProjects, className: 'dside-project-back' }),
@@ -957,7 +957,7 @@ function ProjectPanelBody(props) {
         h('div', { className: 'dside-project-subtitle', title: selectedProject.mainPath }, selectedProject.mainPath)),
       h('div', { className: 'dside-project-header-actions' },
         h(G.Btn, { variant: 'primary', size: 'sm', icon: 'plus', title: t('project.newMainSession'), onClick: () => void createSession(selectedProject.mainPath) }, t('project.newMainSession')),
-        h(G.Btn, { variant: 'outline', size: 'sm', icon: 'folder', title: t('project.addWorkspace'), onClick: openAdd, disabled: busy }, t('project.addWorkspace')),
+        h(G.Btn, { variant: 'outline', size: 'sm', icon: 'add-workspace', title: t('project.addWorkspace'), onClick: openAdd, disabled: busy }, t('project.addWorkspace')),
         h(G.IconBtn, {
           icon: 'archive',
           title: t('project.archivedSessions'),
@@ -972,8 +972,8 @@ function ProjectPanelBody(props) {
             },
           })
           : null,
-        h(G.IconBtn, { icon: 'ai', title: t('project.viewContext'), onClick: () => void openProjectContext(), disabled: busy }),
-        h(G.IconBtn, { icon: 'external', title: t('project.export'), onClick: () => void exportProjectFile(), disabled: busy }),
+        h(G.IconBtn, { icon: 'context', title: t('project.viewContext'), onClick: () => void openProjectContext(), disabled: busy }),
+        h(G.IconBtn, { icon: 'export', title: t('project.export'), onClick: () => void exportProjectFile(), disabled: busy }),
         h(G.IconBtn, { icon: 'edit', title: t('project.rename'), onClick: openRename, disabled: busy }),
         h(G.IconBtn, { icon: 'refresh', title: t('project.refresh'), onClick: () => void refresh() })))
 

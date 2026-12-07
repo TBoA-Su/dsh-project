@@ -1093,6 +1093,11 @@ G.ICON_PATHS = {
   "chevron-down": ["M4 6L7.29289 9.29289C7.68342 9.68342 8.31658 9.68342 8.70711 9.29289L12 6"],
   "chevron-left": ["M10 4L6.70711 7.29289C6.31658 7.68342 6.31658 8.31658 6.70711 8.70711L10 12"],
   "chevron-right": ["M6 12L9.29289 8.70711C9.68342 8.31658 9.68342 7.68342 9.29289 7.29289L6 4"],
+  "add-workspace": [["rect", { x: 2.4, y: 4.4, width: 8.2, height: 7.4, rx: 1.5 }],"M13.1 6.4v5","M10.6 8.9h5"],
+  "import": ["M8 2.2v8.2","M4.9 7.5L8 10.6l3.1-3.1","M2.6 12.6h10.8"],
+  "export": ["M8 10.6V2.4","M4.9 5.5L8 2.4l3.1 3.1","M2.6 12.6h10.8"],
+  "template": [["rect", { x: 5.6, y: 5.6, width: 8, height: 8, rx: 1.6 }],"M10 5.6V4a1.6 1.6 0 0 0-1.6-1.6H4A1.6 1.6 0 0 0 2.4 4v4.4A1.6 1.6 0 0 0 4 10h1.6"],
+  "context": [["rect", { x: 3.2, y: 1.9, width: 9.6, height: 12.2, rx: 1.5 }],"M5.7 5.4h4.6","M5.7 8h4.6","M5.7 10.6h2.6"],
   "unarchive": ["M2 5.25h12","M2.75 5.25V12.5c0 .69.56 1.25 1.25 1.25h8c.69 0 1.25-.56 1.25-1.25V5.25","M5.5 2.5h5","M8 10.5V6.5","M6.2 8.3L8 6.5l1.8 1.8"],
   "search": [["circle", { cx: 7, cy: 7, r: 4.2 }], "M10.2 10.2L14 14"],
   "star": ["M8 2.2l1.76 3.57 3.94.57-2.85 2.78.67 3.93L8 11.19l-3.52 1.86.67-3.93L2.3 6.34l3.94-.57L8 2.2Z"],
@@ -2333,7 +2338,7 @@ function ProjectPanelBody(props) {
                   void exportProjectFile()
                 },
               },
-              h(G.Icon, { name: 'external', size: 14 }),
+              h(G.Icon, { name: 'export', size: 14 }),
               h('span', null, t('project.export'))),
               h('button', {
                 type: 'button',
@@ -2393,8 +2398,8 @@ function ProjectPanelBody(props) {
           h('span', null, t('project.title')))),
       h('div', { className: 'dside-project-header-actions' },
         h(G.Btn, { variant: 'primary', size: 'sm', icon: 'plus', title: t('project.new'), onClick: openCreate }, t('project.new')),
-        h(G.IconBtn, { icon: 'archive', title: t('project.import'), onClick: openImport }),
-        h(G.IconBtn, { icon: 'folder', title: t('project.fromTemplate'), onClick: openTemplate, disabled: projects.length === 0 }),
+        h(G.IconBtn, { icon: 'import', title: t('project.import'), onClick: openImport }),
+        h(G.IconBtn, { icon: 'template', title: t('project.fromTemplate'), onClick: openTemplate, disabled: projects.length === 0 }),
         h(G.IconBtn, { icon: 'refresh', title: t('project.refresh'), onClick: () => void refresh() })))
     : h('div', { className: 'dside-project-header' },
       h(G.IconBtn, { icon: 'chevron-left', title: t('project.back'), onClick: backToProjects, className: 'dside-project-back' }),
@@ -2405,7 +2410,7 @@ function ProjectPanelBody(props) {
         h('div', { className: 'dside-project-subtitle', title: selectedProject.mainPath }, selectedProject.mainPath)),
       h('div', { className: 'dside-project-header-actions' },
         h(G.Btn, { variant: 'primary', size: 'sm', icon: 'plus', title: t('project.newMainSession'), onClick: () => void createSession(selectedProject.mainPath) }, t('project.newMainSession')),
-        h(G.Btn, { variant: 'outline', size: 'sm', icon: 'folder', title: t('project.addWorkspace'), onClick: openAdd, disabled: busy }, t('project.addWorkspace')),
+        h(G.Btn, { variant: 'outline', size: 'sm', icon: 'add-workspace', title: t('project.addWorkspace'), onClick: openAdd, disabled: busy }, t('project.addWorkspace')),
         h(G.IconBtn, {
           icon: 'archive',
           title: t('project.archivedSessions'),
@@ -2420,8 +2425,8 @@ function ProjectPanelBody(props) {
             },
           })
           : null,
-        h(G.IconBtn, { icon: 'ai', title: t('project.viewContext'), onClick: () => void openProjectContext(), disabled: busy }),
-        h(G.IconBtn, { icon: 'external', title: t('project.export'), onClick: () => void exportProjectFile(), disabled: busy }),
+        h(G.IconBtn, { icon: 'context', title: t('project.viewContext'), onClick: () => void openProjectContext(), disabled: busy }),
+        h(G.IconBtn, { icon: 'export', title: t('project.export'), onClick: () => void exportProjectFile(), disabled: busy }),
         h(G.IconBtn, { icon: 'edit', title: t('project.rename'), onClick: openRename, disabled: busy }),
         h(G.IconBtn, { icon: 'refresh', title: t('project.refresh'), onClick: () => void refresh() })))
 
